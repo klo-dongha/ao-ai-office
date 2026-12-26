@@ -1,4 +1,4 @@
-// ao-ai office. 이 맥에서 도는 Claude 세션을 한 줄에 하나씩 보여 준다.
+// ao-ai office. 이 맥에서 도는 Claude 세션을 조직도 한 장으로 보여 준다.
 // 이 맥 안에서만 열리고, 읽기만 하고, 밖으로 아무것도 보내지 않는다.
 // 켜는 법: node server.mjs [--open] [--port 4748] [--config 설정.json]
 import { execFile } from 'node:child_process';
@@ -7,7 +7,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { buildRows, pick } from './rows.mjs';
+import { buildOffice, pick } from './office.mjs';
 import { createReader } from './sessions.mjs';
 
 const PAGE = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'] }; // 내주는 파일은 이 셋뿐이다
@@ -16,13 +16,13 @@ const HEAD = {
   'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
 };
 
-/** 설정 파일: 폴더를 모아 둔 곳(root), 앱의 이름(apps), 줄에 더할 것을 주는 파일(extra). 자리는 설정 파일에서부터 적는다 */
+/** 설정 파일: 폴더를 모아 둔 곳(root), 부서가 될 앱(apps), 뺄 세션의 제목에 든 말(hide), 더할 것을 주는 파일(extra). 자리는 설정 파일에서부터 적는다 */
 export async function openConfig(file) {
   const here = path.dirname(path.resolve(file)), c = JSON.parse(await fs.readFile(file, 'utf8'));
-  return { apps: c.apps ?? [], root: c.root ? path.resolve(here, c.root) : '', look: c.extra ? (await import(pathToFileURL(path.resolve(here, c.extra)))).look : null };
+  return { apps: c.apps ?? [], hide: c.hide ?? [], root: c.root ? path.resolve(here, c.root) : '', look: c.extra ? (await import(pathToFileURL(path.resolve(here, c.extra)))).look : null };
 }
 
-export async function startServer({ port = 4748, reader = createReader(), apps = [], root = '', look = null, keepMs = 1000 } = {}) {
+export async function startServer({ port = 4748, reader = createReader(), apps = [], hide = [], root = '', look = null, keepMs = 1000 } = {}) {
   let last = null, at = 0;
   async function read() {
     const now = Date.now(), list = await reader.list().catch(() => null), blind = !list || !!list.trouble, sessions = blind ? [] : list.sessions, app = list?.app ?? true, notice = [], details = new Map();
@@ -30,8 +30,8 @@ export async function startServer({ port = 4748, reader = createReader(), apps =
     if (blind) notice.push('세션을 읽지 못해요. Claude 앱이 바뀐 것 같아요.');
     else if (!app) notice.push('Claude 앱이 꺼져 있어요.');
     if (look) { try { more = (await look({ sessions, app, blind, now })) ?? {}; } catch (e) { console.error(e); notice.push('설정의 extra를 읽지 못해요.'); } }
-    for (const m of pick(sessions, more.names, now)) details.set(m, await reader.detail(m.id));
-    const view = { notice: [...notice, ...(more.notice ?? [])], rows: buildRows({ details, more, apps, root, app, now }) };
+    for (const m of pick(sessions, { hide, now })) details.set(m, await reader.detail(m.id));
+    const view = { notice: [...notice, ...(more.notice ?? [])], ...buildOffice({ details, more, apps, root, app, now }) };
     return JSON.stringify(view, (_, x) => (typeof x === 'string' ? x.replaceAll('`', '') : x)); // 요약에 섞인 코드 표시는 뺀다
   }
 
@@ -41,7 +41,7 @@ export async function startServer({ port = 4748, reader = createReader(), apps =
     if (![`127.0.0.1:${here}`, `localhost:${here}`].includes(req.headers.host)) return say(403, '이 맥에서만 열 수 있어요.'); // 다른 사이트가 이름을 바꿔 들여다보지 못하게
     if (req.method !== 'GET') return say(405, '읽기만 해요.');
     try {
-      if (url === '/api/rows') { if (!last || Date.now() - at >= keepMs) { at = Date.now(); last = read(); } return say(200, await last, 'application/json'); }
+      if (url === '/api/office') { if (!last || Date.now() - at >= keepMs) { at = Date.now(); last = read(); } return say(200, await last, 'application/json'); }
       if (!Object.hasOwn(PAGE, url)) return say(404, '없어요.');
       return say(200, await fs.readFile(path.join(import.meta.dirname, 'page', PAGE[url][0])), PAGE[url][1]);
     } catch (e) { console.error(e); return say(500, '읽지 못했어요.'); }

@@ -4,13 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ao-ai office</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='6' width='14' height='4' rx='2' fill='%237a7a80'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 5v3M3.5 11V8h9v3' fill='none' stroke='%238a8a92' stroke-width='1.3'/%3E%3Cg fill='%231a66cc'%3E%3Crect x='5' y='1' width='6' height='4' rx='1'/%3E%3Crect x='1' y='11' width='5' height='4' rx='1'/%3E%3Crect x='10' y='11' width='5' height='4' rx='1'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main>
+<header>
 <h1>ao-ai office</h1>
+<ul id="key" aria-label="상태마다 몇 명인지"></ul>
+</header>
 <div id="notice" role="status"></div>
+<div id="floor">
+<section id="chart" aria-label="조직도"></section>
+<aside id="side" aria-label="자세히">
+<div id="about"></div>
+<details id="todo" hidden><summary><h2>직접 할 일</h2> <span class="n"></span></summary><ul></ul></details>
+</aside>
+</div>
 </main>
 <script type="module" src="app.js"></script>
 </body>

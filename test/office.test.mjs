@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { appOf, asking, buildRows, modelName, pick, rowOf, stateOf } from '../rows.mjs';
+import { appOf, asking, buildOffice, modelName, personOf, pick, stateOf } from '../office.mjs';
 
 const NOW = new Date(2026, 11, 25, 12, 0).getTime(), MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR; // 금요일 낮
-const meta = (more = {}) => ({ id: 'local_a', title: '지어낸 세션', folder: '/x/work', model: 'claude-opus-5-6', effort: 'high', archived: false, scheduled: false, task: null, lastAt: NOW - 20 * MIN, turnAt: null, alive: true, waiting: null, asked: false, shell: false, summary: '', ...more });
+const meta = (more = {}) => ({ id: 'local_a', title: '지어낸 세션', folder: '/x/work', model: 'claude-opus-5-6', effort: 'high', archived: false, scheduled: false, task: null, createdAt: 1, lastAt: NOW - 20 * MIN, turnAt: null, alive: true, waiting: null, asked: false, shell: false, summary: '', ...more });
 const detail = (more = {}) => ({ plan: null, recaps: [], ask: null, stop: null, toldAt: 0, ...more });
 const plan = (at, ...s) => ({ at, steps: s.map(([text, state]) => ({ text, state })) });
 const see = (m, d = {}, o = {}) => stateOf(meta(m), detail(d), { app: true, now: NOW, ...o });
@@ -60,7 +60,7 @@ test('지난 차례의 할 일을 지금 하는 일로 보이지 않는다', () 
   const old = { plan: plan(NOW - HOUR, ['지난 일', 'now']) };
   assert.equal(see({ turnAt: NOW - 10_000 }, old).line, '방금 시작했어요.');
   assert.equal(see({ turnAt: NOW - 10 * MIN }, old).line, '무엇을 하는지 적어 두지 않았어요.');
-  assert.deepEqual(rowOf(meta({ turnAt: NOW - 10_000 }), detail(old), { now: NOW }).steps, []);
+  assert.deepEqual(personOf(meta({ turnAt: NOW - 10_000 }), detail(old), { now: NOW }).steps, []);
 });
 
 test('적어 둔 일을 다 마치고 끝나기까지는 마무리하는 중이다', () => {
@@ -95,43 +95,64 @@ test('앱의 이름은 폴더로 정하고, 폴더로 모르면 제목의 말로
   assert.equal(at('/y/other', '모르는 것', {}), 'other');
 });
 
-test('이름에 앱 이름이 두 번 나오지 않는다', () => {
-  const names = (title) => { const r = rowOf(meta({ title }), detail(), { apps: [{ name: '지도 앱', words: ['지도 앱'] }], root: '/x/work', now: NOW }); return [r.app, r.name]; };
-  assert.deepEqual(names('지도 앱 광고'), ['지도 앱', '광고']);
-  assert.deepEqual(names('지도 앱'), ['', '지도 앱']);
-  assert.deepEqual(names('다른 것'), ['', '다른 것']);
+test('직원의 이름에는 부서 이름을 되풀이하지 않는다', () => {
+  const names = (title) => { const p = personOf(meta({ title }), detail(), { apps: [{ name: '지도 앱', words: ['지도 앱'] }], root: '/x/work', now: NOW }); return [p.team, p.name]; };
+  assert.deepEqual([names('지도 앱 광고'), names('지도 앱'), names('다른 것')], [['지도 앱', '광고'], ['지도 앱', '지도 앱'], ['', '다른 것']]);
 });
 
 test('모델 이름', () => {
   assert.deepEqual(['claude-opus-5-6', 'claude-fable-5-2[1m]', 'claude-haiku-4-5-20251001', 'claude-opus-5', 'gpt', ''].map(modelName), ['Opus 5.6', 'Fable 5.2', 'Haiku 4.5', 'Opus 5', 'gpt', '']);
 });
 
-test('보일 세션을 고른다', () => {
+test('조직도에 앉을 세션을 고른다: 오래 쉬어도 앉고, 예약 작업은 작업마다 하나, 보관한 것과 빼기로 한 것은 없다', () => {
   const got = pick([
-    meta({ id: 'new' }), meta({ id: 'old', lastAt: NOW - 8 * DAY }), meta({ id: 'long', lastAt: NOW - 8 * DAY, turnAt: NOW - 8 * DAY }), meta({ id: 'kept', archived: true }), meta({ id: 'desk', lastAt: NOW - 30 * DAY }),
+    meta({ id: 'new' }), meta({ id: 'old', lastAt: NOW - 90 * DAY }), meta({ id: 'kept', archived: true }), meta({ id: 'try', title: '시험 (버릴 것)' }),
     meta({ id: 'run1', scheduled: true, task: 'day', lastAt: NOW - DAY }), meta({ id: 'run2', scheduled: true, task: 'day', lastAt: NOW - 2 * DAY }),
-  ], { desk: {} }, NOW).map((m) => m.id);
-  assert.deepEqual(got, ['new', 'run1', 'long', 'desk']); // 예약 작업은 마지막에 돈 것만, 더한 세션은 오래 쉬어도
-  assert.equal(pick(Array.from({ length: 90 }, (_, i) => meta({ id: `${i}` })), {}, NOW).length, 40);
+    meta({ id: 'week', scheduled: true, task: 'week', lastAt: NOW - 7 * DAY - HOUR }), meta({ id: 'gone', scheduled: true, task: 'gone', lastAt: NOW - 9 * DAY }), meta({ id: 'long', scheduled: true, task: 'long', lastAt: NOW - 9 * DAY, turnAt: NOW - 9 * DAY }),
+  ], { hide: ['(버릴 것)'], now: NOW }).map((m) => m.id);
+  assert.deepEqual(got, ['new', 'run1', 'week', 'long', 'old']);
+  assert.equal(pick(Array.from({ length: 120 }, (_, i) => meta({ id: `${i}` })), { now: NOW }).length, 80);
 });
 
-test('줄의 차례: 창을 띄우고 기다리는 것이 먼저고, 그다음은 새것부터', () => {
-  const list = [
-    [meta({ id: 'rest' }), detail({ recaps: [{ at: NOW - DAY, text: '했어요.' }] })], [meta({ id: 'asked', asked: true, lastAt: NOW }), detail({ ask: { at: NOW - MIN, q: '어느 쪽?', options: [{ label: '왼쪽', line: '' }] } })],
-    [meta({ id: 'work', turnAt: NOW - 3 * MIN }), detail()], [meta({ id: 'permit', turnAt: NOW - HOUR, lastAt: NOW - HOUR, waiting: 'permission' }), detail()],
-    [meta({ id: 'cron', scheduled: true, task: 'day', lastAt: NOW }), detail()], [meta({ id: 'cron2', scheduled: true, task: 'week', lastAt: NOW - HOUR, asked: true }), detail()],
-  ];
-  const rows = buildRows({ details: new Map(list), now: NOW, more: { todo: [{ id: 't', app: '일기', title: '폰에서 써 보기', text: '두 폰에서', at: NOW - DAY, session: 'rest' }] } });
-  assert.deepEqual(rows.map((r) => [r.id, r.group]), [['permit', 'ask'], ['asked', 'ask'], ['work', 'work'], ['rest', 'rest'], ['cron2', 'ask'], ['todo:t', 'todo']]); // 쉬는 예약 작업은 보이지 않는다
-  const by = Object.fromEntries(rows.map((r) => [r.id, r]));
-  assert.deepEqual([by.work.at, by.asked.at, by.rest.at], [NOW - 3 * MIN, NOW - MIN, NOW - 20 * MIN]);
+const chart = (list, more = {}, o = {}) => buildOffice({ details: new Map(list.map((x) => (Array.isArray(x) ? x : [x, detail()]))), more, now: NOW, root: '/x/work', ...o });
+const lay = (v) => v.teams.map((t) => [t.name, t.people.map((p) => p.id)]);
+
+test('여럿이 있는 부서가 먼저, 그다음이 혼자 맡은 앱이다. 차례는 설정에 적은 대로고, 모르는 것은 이름대로 뒤에 온다', () => {
+  const at = (id, folder, createdAt = 1) => meta({ id, title: id, folder: `/x/work/${folder}`, createdAt }), apps = [{ name: '지도', folders: ['maps'] }, { name: '사진', folders: ['photos'] }, { name: '일기', folders: ['diary'] }];
+  const v = chart([at('p', 'photos'), at('z', 'zoo'), at('d2', 'diary', 5), at('d1', 'diary', 3), at('b', 'book'), at('m', 'maps'), meta({ id: 'none', title: '가운데' })], {}, { apps });
+  assert.deepEqual(lay(v), [['일기', ['d1', 'd2']], ['지도', ['m']], ['사진', ['p']], ['', ['none']], ['book', ['b']], ['zoo', ['z']]]); // 부서를 모르는 세션은 제 이름으로 따로 앉는다
+});
+
+test('자리는 일하든 쉬든 그대로다: 만든 차례로 앉고, 예약 작업은 맨 뒤다', () => {
+  const at = (id, createdAt, more = {}) => meta({ id, title: id, folder: '/x/work/diary', createdAt, ...more }), cron = (id, task) => at(id, 0, { scheduled: true, task });
+  const still = lay(chart([at('a', 1), at('b', 2), at('c', 3), cron('r1', 'week'), cron('r2', 'day')]));
+  assert.deepEqual(still, [['diary', ['a', 'b', 'c', 'task:day', 'task:week']]]);
+  assert.deepEqual(lay(chart([cron('r9', 'day'), at('c', 3, { turnAt: NOW - MIN, lastAt: NOW }), at('b', 2, { asked: true }), cron('r1', 'week'), at('a', 1, { lastAt: NOW - 9 * DAY })])), still); // 새로 돈 예약 작업도 같은 자리다
+});
+
+test('더한 것이 있으면 그 차례대로 앉히고, 이끄는 사람을 맨 앞에, 빈자리도 자리에 둔다', () => {
+  const who = (name, more = {}) => ({ app: '일기', name, role: `${name}을 맡아요`, ...more });
+  const v = chart([meta({ id: 'etc', title: '일기 옮기기', folder: '/x/work/diary', createdAt: 0 }), meta({ id: 'dev' }), meta({ id: 'boss' }), meta({ id: 'plan' })], { names: { plan: who('기획'), boss: who('팀장', { lead: true }), none: who('분석', { empty: true }), dev: who('개발') } }, { apps: [{ name: '일기', folders: ['diary'] }] });
+  assert.deepEqual(v.teams[0].people.map((p) => [p.id, p.name, p.lead, p.state]), [['boss', '팀장', true, 'rest'], ['plan', '기획', false, 'rest'], ['none', '분석', false, 'empty'], ['dev', '개발', false, 'rest'], ['etc', '옮기기', false, 'rest']]);
+  assert.deepEqual([v.teams.length, v.teams[0].people[2].link, v.teams[0].people[1].role], [1, '', '기획을 맡아요']);
+});
+
+test('내가 답할 것: 창을 띄우고 기다리는 것이 먼저고, 그다음은 새것부터. 직접 할 일도 준다', () => {
+  const v = chart([
+    [meta({ id: 'asked', asked: true, lastAt: NOW }), detail({ ask: { at: NOW - MIN, q: '어느 쪽?', options: [{ label: '왼쪽', line: '' }] } })], meta({ id: 'work', turnAt: NOW - 3 * MIN }), meta({ id: 'rest' }),
+    [meta({ id: 'stop' }), detail({ stop: { why: 'limit', until: null, at: NOW - 30 * MIN } })], meta({ id: 'permit', turnAt: NOW - HOUR, lastAt: NOW - HOUR, waiting: 'permission' }), meta({ id: 'cron', scheduled: true, task: 'week', lastAt: NOW - 2 * HOUR, asked: true }),
+  ], { todo: [{ id: 't', app: '일기', title: '폰에서 써 보기', text: '두 폰에서', at: NOW - DAY, session: 'rest' }] });
+  assert.deepEqual(v.asks, ['permit', 'asked', 'stop', 'task:week']);
+  const by = Object.fromEntries(v.teams.flatMap((t) => t.people).map((p) => [p.id, p]));
+  assert.deepEqual([by.work.at, by.asked.at, by.stop.at, by.rest.at], [NOW - 3 * MIN, NOW - MIN, NOW - 30 * MIN, NOW - 20 * MIN]);
   assert.deepEqual([by.asked.ask, by.permit.ask], [{ q: '어느 쪽?', options: [{ label: '왼쪽', line: '' }] }, null]);
-  assert.deepEqual([by.work.model, by.work.link, by['todo:t'].link, by['todo:t'].line], ['Opus 5.6, high', 'claude://claude.ai/epitaxy/work', 'claude://claude.ai/epitaxy/rest', '폰에서 써 보기']);
+  assert.deepEqual([by.work.model, by.work.link, by['task:week'].link], ['Opus 5.6, high', 'claude://claude.ai/epitaxy/work', 'claude://claude.ai/epitaxy/cron']);
+  assert.deepEqual(v.todo, [{ id: 't', team: '일기', title: '폰에서 써 보기', text: '두 폰에서', at: NOW - DAY, link: 'claude://claude.ai/epitaxy/rest' }]);
 });
 
 test('더한 것이 세션의 모습을 바꿀 수 있다', () => {
-  const m = meta({ asked: true }), row = (more) => rowOf(m, detail(), { more, now: NOW });
-  assert.equal(row({}).state, 'ask');
-  const r = row({ app: '일기', name: '개발', set: { asked: false } });
-  assert.deepEqual([r.app, r.name, r.state], ['일기', '개발', 'rest']);
+  const m = meta({ asked: true }), see = (more) => personOf(m, detail(), { more, now: NOW });
+  assert.equal(see({}).state, 'ask');
+  const p = see({ app: '일기', name: '개발', job: '지도 돌리기', set: { asked: false } });
+  assert.deepEqual([p.team, p.name, p.job, p.state], ['일기', '개발', '지도 돌리기', 'rest']);
 });

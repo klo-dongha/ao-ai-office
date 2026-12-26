@@ -1,9 +1,8 @@
-// 읽은 것을 화면의 줄로 바꾼다. 파일도 시계도 보지 않는 셈만 둔다
+// 읽은 것을 조직도로 바꾼다. 파일도 시계도 보지 않는 셈만 둔다
 import path from 'node:path';
 import { working } from './sessions.mjs';
 
-const MIN = 60_000, DAY = 864e5, MOST = 40;
-const GROUP = { ask: 'ask', stop: 'ask', work: 'work', wait: 'work', rest: 'rest' };
+const MIN = 60_000, DAY = 864e5, MOST = 80;
 
 /** 글에 든 마지막 물음. 물음을 따로 적어 두지 않고 마친 세션은 앱의 요약에만 물음이 남는다 */
 export const asking = (s) => (s ?? '').split(/(?<=[.!?])\s+/).findLast((x) => x.endsWith('?')) ?? '';
@@ -52,30 +51,41 @@ export function appOf(m, { apps = [], root = '' } = {}) {
   return (apps.find((a) => folder && a.folders?.includes(folder)) ?? apps.find((a) => a.words?.some((w) => title.includes(w.toLowerCase()))))?.name ?? folder;
 }
 
-/** 보일 세션: 이레 안에 쓴 것과 일하는 것. 예약 작업이 연 것은 작업마다 마지막 것 하나만 */
-export function pick(sessions, names = {}, now) {
+/** 조직도에 앉을 세션. 예약 작업은 돌 때마다 새 세션이 열리므로 작업마다 마지막 것 하나만, 여드레 안에 돈 것만 앉힌다 */
+export function pick(sessions, { hide = [], now }) {
   const seen = new Set();
-  return sessions.filter((m) => !m.archived && (names[m.id] || m.turnAt !== null || now - m.lastAt < 7 * DAY)).sort((a, b) => b.lastAt - a.lastAt)
+  return sessions.filter((m) => !m.archived && !hide.some((w) => m.title.includes(w)) && (!m.scheduled || m.turnAt !== null || now - m.lastAt < 8 * DAY)).sort((a, b) => b.lastAt - a.lastAt)
     .filter((m) => { if (!m.scheduled) return true; const again = seen.has(m.task); seen.add(m.task); return !again; }).slice(0, MOST);
 }
 
 const linkOf = (id) => `claude://claude.ai/epitaxy/${encodeURIComponent(id)}`;
 
-export function rowOf(m, d, { more = {}, app = true, now, ...config }) {
-  const me = { ...m, ...more.set }, s = stateOf(me, d, { app, more, now }), name = more.app ?? appOf(m, config), last = Math.max(m.lastAt, m.turnAt ?? 0);
-  const asked = more.ask ?? (me.waiting === 'permission' ? null : d.ask), title = more.name ?? (name && m.title.startsWith(name) ? m.title.slice(name.length).replace(/^[\s:,-]+/, '') : m.title);
+/** 직원 한 명. 예약 작업은 세션이 바뀌어도 같은 사람이다 */
+export function personOf(m, d, { more = {}, app = true, now, ...config }) {
+  const me = { ...m, ...more.set }, s = stateOf(me, d, { app, more, now }), team = more.app ?? appOf(m, config), last = Math.max(m.lastAt, m.turnAt ?? 0);
+  const asked = more.ask ?? (me.waiting === 'permission' ? null : d.ask), short = team && m.title.startsWith(team) ? m.title.slice(team.length).replace(/^[\s:,-]+/, '') : '';
   return {
-    id: m.id, group: GROUP[s.state], state: s.state, app: title ? name : '', name: title || name, line: s.line,
+    id: m.scheduled ? `task:${m.task}` : m.id, team, name: more.name ?? (short || m.title), title: m.title, role: more.role ?? '', lead: !!more.lead, scheduled: m.scheduled, state: s.state, line: s.line, job: more.job ?? '',
     at: s.state === 'work' ? m.turnAt : s.state === 'stop' ? d.stop.at : s.state === 'ask' && asked?.at && !me.waiting ? asked.at : last,
     ask: asked && { q: asked.q, options: asked.options ?? [] }, steps: current(me, d) && app && working(me, now) ? d.plan.steps : [],
     log: d.recaps.length ? d.recaps : m.summary ? [{ at: m.lastAt, text: m.summary }] : [], model: [modelName(m.model), m.effort].filter(Boolean).join(', '), link: linkOf(m.id),
   };
 }
+const vacant = (id, x) => ({ id, team: x.app, name: x.name, title: '', role: x.role ?? '', lead: !!x.lead, scheduled: false, state: 'empty', line: '', job: '', at: 0, ask: null, steps: [], log: [], model: '', link: '' });
 
-/** 줄 전부. 창을 띄우고 기다리는 것이 먼저고, 그다음은 새것부터다. details는 세션 → 읽은 것 */
-export function buildRows({ details, more = {}, now, ...rest }) {
-  const rows = [...details].map(([m, d]) => ({ first: !!m.waiting, scheduled: m.scheduled, row: rowOf(m, d, { more: more.names?.[m.id], now, ...rest }) }))
-    .filter((x) => !(x.scheduled && x.row.state === 'rest')).sort((a, b) => b.first - a.first || b.row.at - a.row.at).map((x) => x.row);
-  const todo = (more.todo ?? []).map((t) => ({ id: `todo:${t.id}`, group: 'todo', state: 'todo', app: t.app, name: '', line: t.title, at: t.at, ask: null, steps: [], log: t.text ? [{ at: t.at, text: t.text }] : [], model: '', link: t.session ? linkOf(t.session) : '' }));
-  return [...rows, ...todo];
+/** 조직도 한 장. 여럿이 있는 부서가 먼저고 그다음이 혼자 맡은 앱이다. 일하든 쉬든 자리는 바뀌지 않는다. details는 세션 → 읽은 것 */
+export function buildOffice({ details, more = {}, now, ...rest }) {
+  const names = more.names ?? {}, desks = Object.keys(names), apps = (rest.apps ?? []).map((a) => a.name), at = (list, x) => (list.includes(x) ? list.indexOf(x) : list.length);
+  const seats = [
+    ...[...details].map(([m, d]) => ({ first: !!m.waiting, desk: at(desks, m.id), born: m.scheduled ? Infinity : m.createdAt ?? 0, who: personOf(m, d, { more: names[m.id], now, ...rest }) })),
+    ...desks.filter((id) => names[id].empty).map((id) => ({ first: false, desk: at(desks, id), born: 0, who: vacant(id, names[id]) })),
+  ].sort((a, b) => b.who.lead - a.who.lead || a.desk - b.desk || (a.born === b.born ? a.who.id.localeCompare(b.who.id) : a.born - b.born));
+  const teams = new Map();
+  for (const { who } of seats) { const key = who.team || who.id; if (!teams.has(key)) teams.set(key, { name: who.team, people: [] }); teams.get(key).people.push(who); }
+  const alone = (t) => t.people.length < 2, label = (t) => t.name || t.people[0].name;
+  return {
+    asks: seats.filter(({ who }) => who.state === 'ask' || who.state === 'stop').sort((a, b) => b.first - a.first || b.who.at - a.who.at).map(({ who }) => who.id),
+    teams: [...teams.values()].sort((a, b) => alone(a) - alone(b) || at(apps, a.name) - at(apps, b.name) || label(a).localeCompare(label(b), 'ko')),
+    todo: (more.todo ?? []).map((t) => ({ id: t.id, team: t.app ?? '', title: t.title, text: t.text ?? '', at: t.at, link: t.session ? linkOf(t.session) : '' })),
+  };
 }
