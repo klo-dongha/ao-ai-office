@@ -1,24 +1,30 @@
 # ao-ai office
 
-Claude 데스크톱 앱에서 도는 여러 세션을 조직도 한 장으로 보여 주는 화면이에요. 앱은 부서, 세션은 직원이에요. 누가 일하고 누가 나를 기다리는지 색으로 바로 알 수 있어요.
+Claude 데스크톱 앱에서 도는 여러 세션을 프로젝트마다 한눈에 보여 주는 화면이에요. 어느 프로젝트가 일하고 어느 것이 나를 기다리는지 색으로 바로 알 수 있어요. 세션이 나에게 묻는 것과 모든 프로젝트가 함께 쓰는 문서도 여기서 보고 고쳐요.
 
-![지어낸 세션으로 찍은 화면](docs/screen.png)
+![지어낸 세션과 문서로 찍은 화면](docs/screen.png)
 
-> **In English:** ao-ai office draws the Claude Code sessions in the Claude desktop app on your Mac as an org chart. Each project is a department and each session is a person, colored by state: working, waiting for you, stopped, or idle. Click a person to see what they are doing. It runs locally, only reads, sends nothing out, and has no dependencies. The interface is in Korean.
+> **In English:** ao-ai office shows the Claude Code sessions in the Claude desktop app on your Mac, project by project, colored by state: working, waiting for you, stopped, or idle. It has four pages: projects, an org chart of every session, the questions your sessions have for you (answer by picking an option), and the Markdown files your projects share. It runs locally, sends nothing out, never touches your sessions, and has no dependencies. The only files it writes are the documents you list in the config. The interface is in Korean.
 
-## 보이는 것
+## 메뉴 넷
 
-| 칸 | 뜻 |
+| 메뉴 | 보이는 것 |
 |---|---|
-| 파란 칸 | 일하는 중이에요. 아래 눈금은 할 일 가운데 마친 만큼이에요 |
-| 파란 테두리 | 켜 둔 명령이 끝나기를 기다려요 |
-| 주황 칸 | 물음을 남겼거나 허락을 기다려요 |
-| 빨간 칸 | 한도나 오류로 멈췄어요 |
-| 빈 칸 | 쉬는 중이에요. 마지막으로 일한 때가 적혀 있어요 |
+| 프로젝트 | 모든 프로젝트가 단계마다 한 줄로 나와요. 작은 네모는 맡은 세션이에요. 누르면 답할 것과 누가 무엇을 하는지가 옆에 나와요 |
+| 조직도 | 앱은 부서, 세션은 직원이에요. 일하든 쉬든 자리는 바뀌지 않아요. 누르면 할 일과 최근에 한 일이 나와요 |
+| 나에 대해 | 세션이 나에게 궁금한 것과 나에 대해 아는 것이에요. 물음은 하나를 고르면 문서에 적혀요 |
+| 공통 문서 | 모든 프로젝트가 함께 읽고 고치는 문서예요. 여기서도 고칠 수 있어요 |
 
-칸을 누르면 그 직원이 하는 일, 할 일, 최근에 한 일, 모델이 옆에 나와요. 아무도 누르지 않았을 때는 내가 답할 것이 나와요. '답하기'나 '세션 열기'를 누르면 앱에서 그 세션으로 가요. 다른 탭을 보고 있어도 탭 제목의 숫자로 답할 것이 몇 개인지 알 수 있어요.
+뒤의 둘은 설정에 문서를 적어야 나와요.
 
-자리는 세션을 만든 차례라서 일하든 쉬든 늘 같은 곳에 있어요. 세션이 하나뿐인 앱은 한 칸으로 보여요. 보관한 세션은 나오지 않고, 예약 작업은 여드레 안에 돈 것만 작업마다 한 칸으로 나와요.
+| 색 | 뜻 |
+|---|---|
+| 파랑 | 일하는 중이에요. 테두리만 파라면 켜 둔 명령이 끝나기를 기다려요 |
+| 주황 | 물음을 남겼거나 허락을 기다려요 |
+| 빨강 | 한도나 오류로 멈췄어요 |
+| 빈 칸 | 쉬는 중이에요 |
+
+'답하기'나 '세션 열기'를 누르면 앱에서 그 세션으로 가요. 다른 탭을 보고 있어도 탭 제목의 숫자로 답할 것이 몇 개인지 알 수 있어요. 보관한 세션은 나오지 않고, 예약 작업은 여드레 안에 돈 것만 나와요.
 
 ## 켜기
 
@@ -34,43 +40,81 @@ node ao-ai-office/server.mjs --open
 
 http://localhost:4748 이 열려요. 다른 포트는 `--port 5000`처럼 적어요. 내 세션을 읽지 않고 모습만 보려면 `node ao-ai-office/demo.mjs`를 켜세요.
 
-## 부서와 직원 정하기
+## 설정
 
-그냥 켜면 세션의 폴더 이름이 부서 이름이 돼요. 바꾸려면 설정 파일을 만들어 `--config 설정.json`으로 알려 주세요.
+그냥 켜면 세션의 폴더 이름이 프로젝트 이름이 돼요. 바꾸려면 설정 파일을 만들어 `--config 설정.json`으로 알려 주세요. 자리는 설정 파일에서부터 적어요.
 
 ```json
 {
   "root": "/Users/me/work",
-  "apps": [{ "name": "날씨", "folders": ["weather"], "words": ["날씨"] }],
+  "apps": [{ "name": "날씨 앱", "folders": ["weather"], "words": ["날씨"] }],
   "hide": ["(시험)"],
+  "projects": "shared/projects.md",
+  "about": "shared/me.md",
+  "questions": "shared/questions.md",
+  "docs": [{ "group": "모두가 함께 쓰는 것", "path": "shared" }],
   "extra": "more.mjs"
 }
 ```
 
-- `root`: 프로젝트 폴더를 모아 둔 곳. 그 바로 아래 폴더로 부서를 나눠요.
-- `apps`: 부서. 폴더(`folders`)로 정하고, 폴더로 모르면 제목에 든 말(`words`)로 정해요. 적은 차례대로 나와요.
+- `root`: 프로젝트 폴더를 모아 둔 곳. 그 바로 아래 폴더로 프로젝트를 나눠요.
+- `apps`: 프로젝트. 폴더(`folders`)로 정하고, 폴더로 모르면 제목에 든 말(`words`)로 정해요.
 - `hide`: 제목에 이 말이 든 세션은 빼요.
-- `extra`: 더할 것이 있을 때만 적어요. 이 파일의 `look`이 돌려준 것이 화면에 얹혀요.
+- `projects`, `about`, `questions`: 첫 화면의 표, 나에 대해 아는 것, 나에게 물을 것을 적은 문서.
+- `docs`: '공통 문서'에 보일 문서. 폴더를 적으면 그 속의 마크다운이 모두 나와요. `title`로 이름을 바꿀 수 있어요.
+- `extra`: 더할 것이 있을 때만 적어요. 아래에 있어요.
+
+## 문서의 모양
+
+모두 마크다운이라 세션도 사람도 그대로 읽고 고쳐요. [demo](demo) 폴더에 지어낸 것이 한 벌 있어요.
+
+```markdown
+| 프로젝트 | 단계 | 지금 | 직접 할 일 |
+|---|---|---|---|
+| 날씨 앱 | 만드는 중 | 위젯을 만들고 있어요 | 밖에 나가 위젯 보기 |
+```
+
+```markdown
+## 날씨 앱을 어느 나라에 먼저 낼까요?
+- 프로젝트: 날씨 앱
+- 왜: 글을 옮길지 정해야 해요.
+- 고르기: 한국 먼저 (추천) | 지금 글 그대로 가장 빨리 내요
+- 고르기: 세 나라 함께 | 글을 옮기느라 두 주 늦어요
+```
+
+고르면 그 물음 아래에 `- 답: 한국 먼저 (12월 26일 09:05)`가 적혀요. 세션이 이것을 읽고 따르게 하려면 프로젝트의 `CLAUDE.md`에 이렇게 적어 두세요.
+
+```markdown
+- 일을 시작할 때 shared/questions.md에서 이 프로젝트의 '답:'을 찾아 따른다.
+- 급하지 않은 물음은 거기에 적는다. 물음은 한 문장, 고를 것은 둘에서 넷, 추천은 맨 앞에 둔다.
+- 단계나 지금이 바뀌면 shared/projects.md의 제 줄을 고친다.
+```
+
+## 더하기
+
+`extra` 파일의 `look`이 돌려준 것이 화면에 얹혀요. `saved`는 화면에서 문서를 고친 뒤에 불러요. git에 남기고 싶을 때 쓰면 돼요.
 
 ```js
 export function look({ sessions, app, blind, now }) {
   return {
     names: { // 적은 차례대로 앉아요. job, ask, hold도 넣을 수 있어요
-      [sessions[0]?.id]: { app: '날씨', name: '팀장', role: '할 일을 나눠 맡겨요.', lead: true }, // 맨 앞에 앉고 나머지와 선으로 이어져요
-      data: { app: '날씨', name: '숫자 보기', empty: true }, // 아직 세션이 없는 빈자리
+      [sessions[0]?.id]: { app: '날씨 앱', name: '팀장', role: '할 일을 나눠 맡겨요.', lead: true }, // 맨 앞에 앉고 나머지와 선으로 이어져요
+      data: { app: '날씨 앱', name: '숫자 보기', empty: true }, // 아직 세션이 없는 빈자리
     },
-    todo: [{ id: '1', app: '날씨', title: '폰에서 써 보기', text: '두 폰에서', at: now }], // '직접 할 일'이 생겨요
+    todo: [{ id: '1', app: '날씨 앱', title: '폰에서 써 보기', text: '두 폰에서', at: now }], // '직접 할 일'에 더해요
     notice: [], // 맨 위에 띄울 말
   };
 }
+export async function saved({ file, what }) {}
 ```
 
 ## 안전
 
-- 이 맥 안에서만 열려요(127.0.0.1). 다른 사이트가 몰래 읽지 못하게 막아 두었어요.
-- 읽기만 해요. 밖으로 보내는 것이 없고, 세션에 말을 걸거나 멈추지 않아요.
-- 읽는 곳은 `~/Library/Application Support/Claude/claude-code-sessions`, `~/.claude/sessions`, `~/.claude/projects`예요. 로그인 정보는 읽지 않아요.
-- 화면에는 세션의 제목, 물음, 할 일, 요약이 그대로 나와요. 화면을 찍어 올릴 때는 조심하세요. 이 맥에 함께 로그인한 다른 사용자도 주소를 열 수 있어요.
+- 이 맥 안에서만 열려요(127.0.0.1). 다른 사이트가 몰래 읽거나 쓰지 못하게 막아 두었어요.
+- 밖으로 보내는 것이 없어요. 세션은 읽기만 하고, 말을 걸거나 멈추지 않아요.
+- 쓰는 것은 설정에 적은 문서뿐이에요. '나에 대해'에서 고른 답과 '공통 문서'에서 고친 글이에요. 그 사이에 다른 세션이 바꾼 문서는 덮어쓰지 않아요.
+- 읽는 곳은 설정에 적은 문서와 `~/Library/Application Support/Claude/claude-code-sessions`, `~/.claude/sessions`, `~/.claude/projects`예요. 로그인 정보는 읽지 않아요.
+- 화면에는 세션의 제목, 물음, 할 일, 요약과 문서의 글이 그대로 나와요. 화면을 찍어 올릴 때는 조심하세요. 이 맥에 함께 로그인한 다른 사용자도 주소를 열 수 있어요.
 
 ## 알아 둘 것
 
@@ -85,4 +129,4 @@ export function look({ sessions, app, blind, now }) {
 npm test
 ```
 
-지어낸 세션으로만 해요. 진짜 기록은 읽지 않아요.
+지어낸 세션과 문서로만 해요. 진짜 기록은 읽지 않아요.

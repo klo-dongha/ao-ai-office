@@ -1,4 +1,8 @@
-// 지어낸 세션으로 화면을 켠다. 이 맥의 세션은 읽지 않는다: node demo.mjs [포트]
+// 지어낸 세션과 문서로 화면을 켠다. 이 맥의 세션은 읽지 않고, 고른 답과 고친 문서는 끌 때 사라진다: node demo.mjs [포트]
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { openPapers } from './papers.mjs';
 import { startServer } from './server.mjs';
 
 const MIN = 60_000, HOUR = 60 * MIN, now = Date.now(), ago = (min) => now - min * MIN;
@@ -29,10 +33,15 @@ const all = [
 ];
 const details = new Map(all.map(([m, d]) => [m.id, { ...none, ...d }]));
 const reader = { list: async () => ({ app: true, trouble: null, sessions: all.map(([m]) => m) }), detail: async (id) => details.get(id) };
-const apps = [{ name: '날씨 앱', folders: ['weather'] }, { name: '지도 앱', folders: ['maps'] }, { name: '블로그', folders: ['blog'] }, { name: '가계부', folders: ['budget'] }, { name: '사진', folders: ['photos'] }, { name: '할 일 앱', folders: ['todo'] }, { name: '영어', folders: ['english'] }];
+const apps = [{ name: '날씨 앱', folders: ['weather'] }, { name: '지도 앱', folders: ['maps'] }, { name: '블로그', folders: ['blog'] }, { name: '가계부', folders: ['budget'] }, { name: '사진 정리', folders: ['photos'] }, { name: '할 일 앱', folders: ['todo'] }, { name: '영어 공부', folders: ['english'] }];
 const team = (name, role, more = {}) => ({ app: '날씨 앱', name, role, ...more });
 const look = () => ({
   names: { lead: team('팀장', '할 일을 나눠 맡겨요.', { lead: true }), design: team('디자인', '화면을 그려요.'), dev: team('개발', '앱을 만들어요.'), test: team('검사', '만든 것을 써 봐요.'), words: team('글', '화면과 소개의 글을 써요.'), numbers: team('숫자 보기', '얼마나 쓰는지 봐요.', { empty: true }) },
-  todo: [{ id: '1', app: '날씨 앱', title: '폰에서 위젯 써 보기', text: '밖에 나갔다 와서 맞는지 봐 주세요.', at: ago(120) }, { id: '2', app: '지도 앱', title: '앱 이름 정하기', text: '후보 셋을 적어 두었어요.', at: ago(900) }],
 });
-console.log((await startServer({ reader, apps, look, root: '/work', port: Number(process.argv[2]) || 4749 })).url);
+// 문서는 사본을 쓴다
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ao-ai-office-demo-')), at = (p) => path.join(dir, p), group = (name, ...files) => files.map((p) => ({ group: name, path: at(p) }));
+fs.cpSync(path.join(import.meta.dirname, 'demo'), dir, { recursive: true });
+process.on('exit', () => fs.rmSync(dir, { recursive: true, force: true }));
+for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => process.exit());
+const papers = openPapers({ root: dir, projects: at('projects.md'), about: at('me.md'), questions: at('questions.md'), docs: [...group('모두가 함께 쓰는 것', 'projects.md', 'questions.md', 'me.md', 'lessons.md'), ...group('모두가 지키는 것', 'design.md')] });
+console.log((await startServer({ reader, apps, look, papers, root: '/work', port: Number(process.argv[2]) || 4749 })).url);

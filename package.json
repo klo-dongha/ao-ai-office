@@ -2,7 +2,7 @@
   "name": "ao-ai-office",
   "version": "1.0.0",
   "private": true,
-  "description": "Claude 데스크톱 앱의 세션을 조직도 한 장으로 보여 주는 화면",
+  "description": "Claude 데스크톱 앱의 세션을 프로젝트마다 한눈에 보여 주는 화면",
   "type": "module",
   "engines": { "node": ">=20.11" },
   "scripts": {

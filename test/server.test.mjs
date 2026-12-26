@@ -14,21 +14,23 @@ async function open(t, more = {}) {
   const reader = { async list() { world.reads++; if (world.broken) throw new Error('읽다가 멈춤'); return { app: world.app, trouble: world.trouble, sessions: world.sessions }; }, detail: async () => none };
   const s = await startServer({ reader, port: 0, keepMs: 0, ...more });
   t.after(s.close);
-  const ask = (at, { method = 'GET', headers = {} } = {}) => new Promise((ok, no) => {
+  const ask = (at, { method = 'GET', headers = {}, body } = {}) => new Promise((ok, no) => {
     const q = http.request({ host: '127.0.0.1', port: new URL(s.url).port, path: at, method, headers: { host: new URL(s.url).host, ...headers } }, (r) => { let b = ''; r.on('data', (c) => (b += c)); r.on('end', () => ok({ status: r.statusCode, body: b, headers: r.headers })); });
-    q.on('error', no); q.end();
+    q.on('error', no); q.end(body);
   });
-  return { world, ask, see: async () => { const v = JSON.parse((await ask('/api/office')).body); return { ...v, people: v.teams.flatMap((x) => x.people) }; } };
+  const send = (at, v, headers = {}) => ask(at, { method: 'POST', body: typeof v === 'string' ? v : JSON.stringify(v), headers: { origin: s.url.slice(0, -1), 'content-type': 'application/json', ...headers } });
+  return { world, ask, send, see: async () => { const v = JSON.parse((await ask('/api/office')).body); return { ...v, people: v.teams.flatMap((x) => x.people) }; } };
 }
 
 test('페이지와 조직도를 준다', async (t) => {
   const { ask, see } = await open(t);
-  for (const [at, type] of [['/', 'text/html'], ['/app.js', 'text/javascript'], ['/style.css', 'text/css']]) { const r = await ask(at); assert.equal(r.status, 200, at); assert.ok(r.headers['content-type'].startsWith(type)); }
+  for (const [at, type] of [['/', 'text/html'], ['/app.js', 'text/javascript'], ['/dom.js', 'text/javascript'], ['/papers.js', 'text/javascript'], ['/style.css', 'text/css']]) { const r = await ask(at); assert.equal(r.status, 200, at); assert.ok(r.headers['content-type'].startsWith(type)); }
   const v = await see();
+  assert.deepEqual([v.has, v.open, v.projects.map((p) => [p.name, p.stage, p.people])], [{ me: false, docs: false }, 0, [['app', '', ['local_a']]]]);
   assert.deepEqual([v.notice, v.asks, v.todo, v.people.map((p) => [p.team, p.name, p.state])], [[], [], [], [['app', 'local_a', 'rest']]]);
 });
 
-test('이 맥이 아닌 이름으로 온 요청, GET이 아닌 요청, 정해 둔 셋이 아닌 파일은 거절한다', async (t) => {
+test('이 맥이 아닌 이름으로 온 요청, 정하지 않은 방법, 정해 두지 않은 파일은 거절한다', async (t) => {
   const { ask } = await open(t);
   for (const host of ['evil.test', '127.0.0.1', 'localhost:1']) assert.equal((await ask('/api/office', { headers: { host } })).status, 403, host);
   for (const method of ['POST', 'PUT', 'DELETE', 'HEAD', 'OPTIONS']) assert.equal((await ask('/api/office', { method })).status, 405, method);
@@ -72,4 +74,38 @@ test('설정 파일로 부서를 정하고, 빼고, 더한다. 더하는 쪽이 
   assert.deepEqual([v.notice, v.people.map((p) => [p.team, p.name, p.line]), v.todo.map((x) => [x.team, x.title])], [['알릴 것'], [['일기', '개발', '아직 적어 둔 일이 없어요.']], [['일기', '써 보기']]]);
   world.sessions = [meta('local_a'), meta('b'), meta('c', { title: '버릴 것' })]; v = await see();
   assert.deepEqual([v.notice, v.people.map((p) => p.id)], [['설정의 extra를 읽지 못해요.'], ['b', 'local_a']]);
+});
+
+/** 문서가 든 폴더 하나와 그것을 읽는 화면 */
+async function withPapers(t) {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ao-ai-office-')); t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const put = (name, text) => fs.writeFile(path.join(dir, name), text), read = (name) => fs.readFile(path.join(dir, name), 'utf8');
+  await put('projects.md', '| 프로젝트 | 단계 | 지금 | 직접 할 일 |\n|---|---|---|---|\n| 지도 | 만드는 중 | 그리는 중 | 색 고르기 |\n'); await put('me.md', '# 나\n\n## 바라는 것\n- 빨리'); await put('asks.md', '# 물음\n\n## 할까요?\n- 프로젝트: 지도\n- 고르기: 네 (추천) | 해요\n- 고르기: 아니요 | 안 해요\n'); await put('config.mjs', 'export const saved = 1;');
+  await put('config.json', JSON.stringify({ root: '.', projects: 'projects.md', about: 'me.md', questions: 'asks.md', docs: [{ group: '함께', path: 'me.md' }] }));
+  return { ...(await open(t, await openConfig(path.join(dir, 'config.json')))), put, read };
+}
+
+test('설정에 적은 문서로 프로젝트, 나에 대해, 공통 문서를 보인다', async (t) => {
+  const { ask, see } = await withPapers(t), v = await see(), of = async (at) => JSON.parse((await ask(at)).body);
+  assert.deepEqual([v.has, v.open, v.projects.map((p) => [p.name, p.stage, p.now, p.mine, p.people])], [{ me: true, docs: true }, 1, [['지도', '만드는 중', '그리는 중', '색 고르기', []], ['app', '', '', '', ['local_a']]]]);
+  assert.deepEqual(v.todo.map((x) => [x.team, x.title]), [['지도', '색 고르기']]);
+  assert.deepEqual((await of('/api/me')).questions.map((q) => [q.id, q.options.length]), [['할까요?', 2]]); assert.deepEqual((await of('/api/docs')).map((d) => d.id), ['me.md']);
+  assert.match((await of('/api/doc?id=me.md')).text, /바라는 것/); assert.equal((await ask('/api/doc?id=asks.md')).status, 404); assert.equal((await ask('/api/doc')).status, 404);
+});
+
+test('화면에서 고른 답과 고친 문서를 적는다. 그 사이에 바뀌었으면 409다', async (t) => {
+  const { ask, send, see, read, put } = await withPapers(t);
+  assert.equal((await send('/api/answer', { id: '할까요?', text: '네' })).status, 200); assert.match(await read('asks.md'), /- 답: 네 \(\d+월 \d+일 \d\d:\d\d\)/); assert.equal((await see()).open, 0);
+  assert.equal((await send('/api/answer', { id: '없는 것?', text: '네' })).status, 404);
+  const { at } = JSON.parse((await ask('/api/doc?id=me.md')).body);
+  assert.equal((await send('/api/doc', { id: 'me.md', text: '# 새로 적은 나', at })).status, 200); assert.equal(await read('me.md'), '# 새로 적은 나\n');
+  await put('me.md', '다른 세션'); assert.equal((await send('/api/doc', { id: 'me.md', text: 'x', at })).status, 409); assert.equal(await read('me.md'), '다른 세션');
+});
+
+test('다른 사이트가 보낸 것, 글의 모양이 다른 것, 너무 큰 것은 적지 않는다', async (t) => {
+  const { ask, send, read } = await withPapers(t), was = await read('asks.md'), good = { id: '할까요?', text: '네' };
+  for (const [name, v, headers] of [['다른 사이트', good, { origin: 'https://evil.test' }], ['다른 포트', good, { origin: 'http://localhost:1' }], ['출처를 감춤', good, { origin: 'null' }], ['몰래 보낼 수 있는 종류', good, { 'content-type': 'text/plain' }], ['깨진 글', '{', {}], ['글이 아닌 것', { id: 1, text: [] }, {}], ['빈 것', 'null', {}], ['너무 큰 것', { id: '할까요?', text: 'x'.repeat(1_100_000) }, {}]]) assert.equal((await send('/api/answer', v, headers)).status, 400, name);
+  assert.equal((await ask('/api/answer', { method: 'POST', body: JSON.stringify(good), headers: { 'content-type': 'application/json' } })).status, 400, '출처가 없음');
+  assert.equal((await send('/api/answer', good, { host: 'evil.test' })).status, 403); assert.equal((await send('/api/office', good)).status, 405); assert.equal((await send('/constructor', good)).status, 405); assert.equal((await ask('/api/answer')).status, 404);
+  assert.equal(await read('asks.md'), was);
 });

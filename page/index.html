@@ -11,16 +11,19 @@
 <main>
 <header>
 <h1>ao-ai office</h1>
+<nav id="menu" aria-label="메뉴"></nav>
 <ul id="key" aria-label="상태마다 몇 명인지"></ul>
 </header>
 <div id="notice" role="status"></div>
 <div id="floor">
-<section id="chart" aria-label="조직도"></section>
+<section id="board" aria-label="프로젝트"></section>
+<section id="chart" aria-label="조직도" hidden></section>
 <aside id="side" aria-label="자세히">
 <div id="about"></div>
 <details id="todo" hidden><summary><h2>직접 할 일</h2> <span class="n"></span></summary><ul></ul></details>
 </aside>
 </div>
+<div id="paper" hidden></div>
 </main>
 <script type="module" src="app.js"></script>
 </body>

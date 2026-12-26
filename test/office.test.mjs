@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { appOf, asking, buildOffice, modelName, personOf, pick, stateOf } from '../office.mjs';
+import { appOf, askOf, asking, buildOffice, modelName, personOf, pick, stateOf } from '../office.mjs';
 
 const NOW = new Date(2026, 11, 25, 12, 0).getTime(), MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR; // 금요일 낮
 const meta = (more = {}) => ({ id: 'local_a', title: '지어낸 세션', folder: '/x/work', model: 'claude-opus-5-6', effort: 'high', archived: false, scheduled: false, task: null, createdAt: 1, lastAt: NOW - 20 * MIN, turnAt: null, alive: true, waiting: null, asked: false, shell: false, summary: '', ...more });
@@ -145,7 +145,7 @@ test('내가 답할 것: 창을 띄우고 기다리는 것이 먼저고, 그다�
   assert.deepEqual(v.asks, ['permit', 'asked', 'stop', 'task:week']);
   const by = Object.fromEntries(v.teams.flatMap((t) => t.people).map((p) => [p.id, p]));
   assert.deepEqual([by.work.at, by.asked.at, by.stop.at, by.rest.at], [NOW - 3 * MIN, NOW - MIN, NOW - 30 * MIN, NOW - 20 * MIN]);
-  assert.deepEqual([by.asked.ask, by.permit.ask], [{ q: '어느 쪽?', options: [{ label: '왼쪽', line: '' }] }, null]);
+  assert.deepEqual([by.asked.ask, by.permit.ask], [{ q: '어느 쪽?', why: '', options: [{ label: '왼쪽', line: '', best: false }] }, null]);
   assert.deepEqual([by.work.model, by.work.link, by['task:week'].link], ['Opus 5.6, high', 'claude://claude.ai/epitaxy/work', 'claude://claude.ai/epitaxy/cron']);
   assert.deepEqual(v.todo, [{ id: 't', team: '일기', title: '폰에서 써 보기', text: '두 폰에서', at: NOW - DAY, link: 'claude://claude.ai/epitaxy/rest' }]);
 });
@@ -155,4 +155,26 @@ test('더한 것이 세션의 모습을 바꿀 수 있다', () => {
   assert.equal(see({}).state, 'ask');
   const p = see({ app: '일기', name: '개발', job: '지도 돌리기', set: { asked: false } });
   assert.deepEqual([p.team, p.name, p.job, p.state], ['일기', '개발', '지도 돌리기', 'rest']);
+});
+
+test('긴 물음도 물음 한 문장, 고를 것, 까닭으로 나뉜다', () => {
+  const box = { q: '어디로 할까요?', options: [{ label: '무료 사이트', line: '' }, { label: '도메인', line: '8달러' }] };
+  assert.deepEqual(askOf('처리방침을 어디에 실을까요? 추천은 무료예요. 나중에 바꿀 수 있어요.', box), { q: '어디로 할까요?', why: '추천은 무료예요. 나중에 바꿀 수 있어요.', options: [{ label: '무료 사이트', line: '', best: true }, { label: '도메인', line: '8달러', best: false }] });
+  assert.deepEqual(askOf('어디에 실을까요?\n- 무료 (추천) | 돈이 안 들어요\n- 도메인 | 8달러예요\n까닭이에요.', box), { q: '어디에 실을까요?', why: '까닭이에요.', options: [{ label: '무료', line: '돈이 안 들어요', best: true }, { label: '도메인', line: '8달러예요', best: false }] });
+  assert.deepEqual(askOf('어느 쪽? 왼쪽이 빨라요.', { q: '어느 쪽? 왼쪽이 빨라요.', options: [] }), { q: '어느 쪽?', why: '왼쪽이 빨라요.', options: [] }); // 세션이 물은 것도 한 문장만 앞에 둔다
+  assert.deepEqual([askOf('골라 주세요'), askOf(''), askOf('할까요?', { q: '할까요?', options: [{ label: '네' }] })], [{ q: '골라 주세요', why: '', options: [] }, { q: '', why: '', options: [] }, { q: '할까요?', why: '', options: [{ label: '네', line: '', best: false }] }]);
+});
+
+test('일감의 물음에도 세션이 마치며 적은 고를 것이 붙는다. 허락 창에는 붙지 않는다', () => {
+  const d = detail({ ask: { at: NOW, q: '어느 쪽?', options: [{ label: '왼쪽', line: '빨라요' }, { label: '오른쪽', line: '' }] } }), more = { ask: { q: '왼쪽과 오른쪽 가운데 어느 쪽으로 할까요? 왼쪽을 권해요.', at: NOW } };
+  const p = personOf(meta({ asked: true }), d, { more, now: NOW }); assert.deepEqual([p.ask.q, p.ask.why, p.ask.options.map((o) => o.label)], ['어느 쪽?', '왼쪽을 권해요.', ['왼쪽', '오른쪽']]);
+  assert.equal(personOf(meta({ ...working, waiting: 'permission' }), d, { more: {}, now: NOW }).ask, null);
+});
+
+test('프로젝트: 표의 차례와 단계대로, 표에 없는 것은 뒤에, 세션이 없어도 보인다', () => {
+  const details = new Map([[meta({ id: 'a', folder: '/x/map' }), detail()], [meta({ id: 'b', folder: '/x/map', lastAt: NOW - MIN }), detail()], [meta({ id: 'c', folder: '/x/none' }), detail()]]), row = (name, stage, mine = '') => ({ name, stage, now: '지금', mine });
+  const v = buildOffice({ details, now: NOW, apps: [{ name: '지도', folders: ['map'] }], projects: [row('게임', '닫은 앱'), row('지도', '만드는 중', '색 고르기')] });
+  assert.deepEqual(v.projects.map((p) => [p.name, p.stage, p.people, p.link]), [['게임', '닫은 앱', [], ''], ['지도', '만드는 중', ['a', 'b'], 'claude://claude.ai/epitaxy/b'], ['none', '', ['c'], 'claude://claude.ai/epitaxy/c']]);
+  assert.deepEqual(v.todo.map((t) => [t.team, t.title, t.link]), [['지도', '색 고르기', 'claude://claude.ai/epitaxy/b']]);
+  assert.deepEqual(buildOffice({ details, now: NOW }).projects.map((p) => [p.name, p.stage]).sort(), [['map', ''], ['none', '']]);
 });
