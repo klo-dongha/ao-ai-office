@@ -242,6 +242,7 @@ textarea { display: block; width: 100%; height: calc(100dvh - 170px); min-height
   #key { gap: 2px 16px; margin-left: 0; }
   #floor { display: block; margin-top: 12px; }
   .lane { grid-template-columns: 68px minmax(0, 1fr); gap: 6px; }
+  .lane ul { grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); } /* 스크롤 막대가 자리를 차지해도 셋이 선다 */
   #side { top: auto; bottom: 0; max-height: 42dvh; margin: 14px -16px 0; padding: 10px 16px 12px; border-left: 0; border-top: 1px solid var(--edge); background: var(--bg); }
   #about { gap: 6px; }
   .shut { right: 16px; top: 10px; }
