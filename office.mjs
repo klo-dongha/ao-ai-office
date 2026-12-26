@@ -91,12 +91,12 @@ export function buildOffice({ details, more = {}, now, projects = [], ...rest })
   const teams = new Map();
   for (const { who } of seats) { const key = who.team || who.id; if (!teams.has(key)) teams.set(key, { name: who.team, people: [] }); teams.get(key).people.push(who); }
   const alone = (t) => t.people.length < 2, label = (t) => t.name || t.people[0].name, lastOf = (name) => teams.get(name)?.people.filter((p) => p.link && !p.scheduled).sort((a, b) => b.lead - a.lead || b.at - a.at)[0]?.link ?? '';
-  const sorted = [...teams.values()].sort((a, b) => alone(a) - alone(b) || at(apps, a.name) - at(apps, b.name) || label(a).localeCompare(label(b), 'ko')), known = new Set(projects.map((p) => p.name));
+  const sorted = [...teams.values()].sort((a, b) => alone(a) - alone(b) || at(apps, a.name) - at(apps, b.name) || label(a).localeCompare(label(b), 'ko')), known = new Set(projects.map((p) => p.name)), shared = new Set((rest.apps ?? []).filter((a) => a.shared).map((a) => a.name));
   return {
     asks: seats.filter(({ who }) => who.state === 'ask' || who.state === 'stop').sort((a, b) => b.first - a.first || b.who.at - a.who.at).map(({ who }) => who.id),
     teams: sorted,
     // 표에 적은 프로젝트가 먼저고, 적지 않은 것은 단계 없이 뒤에 온다. 세션이 없는 프로젝트도 있다
-    projects: [...projects, ...sorted.filter((t) => !known.has(t.name)).sort((a, b) => at(apps, a.name) - at(apps, b.name)).map((t) => ({ name: label(t), stage: '', now: '', mine: '', people: t.people }))].map((p) => ({ ...p, people: (p.people ?? teams.get(p.name)?.people ?? []).map((x) => x.id), link: lastOf(p.name) })),
+    projects: [...projects, ...sorted.filter((t) => !known.has(t.name)).sort((a, b) => at(apps, a.name) - at(apps, b.name)).map((t) => ({ name: label(t), stage: '', now: '', mine: '', people: t.people }))].map((p) => ({ ...p, people: (p.people ?? teams.get(p.name)?.people ?? []).map((x) => x.id), shared: shared.has(p.name), link: lastOf(p.name) })),
     todo: [...projects.filter((p) => p.mine).map((p) => ({ id: `mine/${p.name}`, team: p.name, title: p.mine, text: p.now, at: 0, link: lastOf(p.name) })), ...(more.todo ?? []).map((t) => ({ id: t.id, team: t.app ?? '', title: t.title, text: t.text ?? '', at: t.at, link: t.session ? linkOf(t.session) : '' }))],
   };
 }

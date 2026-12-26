@@ -177,4 +177,5 @@ test('프로젝트: 표의 차례와 단계대로, 표에 없는 것은 뒤에, 
   assert.deepEqual(v.projects.map((p) => [p.name, p.stage, p.people, p.link]), [['게임', '닫은 앱', [], ''], ['지도', '만드는 중', ['a', 'b'], 'claude://claude.ai/epitaxy/b'], ['none', '', ['c'], 'claude://claude.ai/epitaxy/c']]);
   assert.deepEqual(v.todo.map((t) => [t.team, t.title, t.link]), [['지도', '색 고르기', 'claude://claude.ai/epitaxy/b']]);
   assert.deepEqual(buildOffice({ details, now: NOW }).projects.map((p) => [p.name, p.stage]).sort(), [['map', ''], ['none', '']]);
+  assert.deepEqual(buildOffice({ details, now: NOW, apps: [{ name: '지도', folders: ['map'], shared: true }, { name: '글', shared: true }], projects: [row('글', '함께 하는 일')] }).projects.map((p) => [p.name, p.shared]), [['글', true], ['지도', true], ['none', false]], '함께 쓰는 프로젝트는 설정에서 정한다');
 });

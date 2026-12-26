@@ -4,13 +4,13 @@ Claude 데스크톱 앱에서 도는 여러 세션을 프로젝트마다 한눈�
 
 ![지어낸 세션과 문서로 찍은 화면](docs/screen.png)
 
-> **In English:** ao-ai office shows the Claude Code sessions in the Claude desktop app on your Mac, project by project, colored by state: working, waiting for you, stopped, or idle. It has four pages: projects, an org chart of every session, the questions your sessions have for you (answer by picking an option), and the Markdown files your projects share. It runs locally, sends nothing out, never touches your sessions, and has no dependencies. The only files it writes are the documents you list in the config. The interface is in Korean.
+> **In English:** ao-ai office shows the Claude Code sessions in the Claude desktop app on your Mac, project by project, colored by state: working, waiting for you, stopped, or idle. It has four pages: projects (with an office floor plan where every session has a desk), an org chart of every session, the questions your sessions have for you (answer by picking an option), and the Markdown files your projects share. It runs locally, sends nothing out, never touches your sessions, and has no dependencies. The only files it writes are the documents you list in the config. The interface is in Korean.
 
 ## 메뉴 넷
 
 | 메뉴 | 보이는 것 |
 |---|---|
-| 프로젝트 | 모든 프로젝트가 단계마다 한 줄로 나와요. 작은 네모는 맡은 세션이에요. 누르면 답할 것과 누가 무엇을 하는지가 옆에 나와요 |
+| 프로젝트 | 맨 위는 사무실이에요. 같은 프로젝트의 세션이 책상을 맞대고 앉고, 함께 쓰는 세션은 따로, 혼자 맡은 프로젝트는 창가에 앉아요. 누가 일하는 곳은 바닥이 밝아요. 그 아래에는 모든 프로젝트가 단계마다 한 줄로 나와요. 누르면 답할 것과 누가 무엇을 하는지가 옆에 나와요 |
 | 조직도 | 앱은 부서, 세션은 직원이에요. 일하든 쉬든 자리는 바뀌지 않아요. 누르면 할 일과 최근에 한 일이 나와요 |
 | 나에 대해 | 세션이 나에게 궁금한 것과 나에 대해 아는 것이에요. 물음은 하나를 고르면 문서에 적혀요 |
 | 공통 문서 | 모든 프로젝트가 함께 읽고 고치는 문서예요. 여기서도 고칠 수 있어요 |
@@ -47,7 +47,10 @@ http://localhost:4748 이 열려요. 다른 포트는 `--port 5000`처럼 적어
 ```json
 {
   "root": "/Users/me/work",
-  "apps": [{ "name": "날씨 앱", "folders": ["weather"], "words": ["날씨"] }],
+  "apps": [
+    { "name": "날씨 앱", "folders": ["weather"], "words": ["날씨"] },
+    { "name": "블로그", "folders": ["blog"], "shared": true }
+  ],
   "hide": ["(시험)"],
   "projects": "shared/projects.md",
   "about": "shared/me.md",
@@ -58,7 +61,7 @@ http://localhost:4748 이 열려요. 다른 포트는 `--port 5000`처럼 적어
 ```
 
 - `root`: 프로젝트 폴더를 모아 둔 곳. 그 바로 아래 폴더로 프로젝트를 나눠요.
-- `apps`: 프로젝트. 폴더(`folders`)로 정하고, 폴더로 모르면 제목에 든 말(`words`)로 정해요.
+- `apps`: 프로젝트. 폴더(`folders`)로 정하고, 폴더로 모르면 제목에 든 말(`words`)로 정해요. 여러 프로젝트가 함께 쓰는 것이면 `shared`를 적어요. 사무실에서 따로 모여 앉아요.
 - `hide`: 제목에 이 말이 든 세션은 빼요.
 - `projects`, `about`, `questions`: 첫 화면의 표, 나에 대해 아는 것, 나에게 물을 것을 적은 문서.
 - `docs`: '공통 문서'에 보일 문서. 폴더를 적으면 그 속의 마크다운이 모두 나와요. `title`로 이름을 바꿀 수 있어요.
@@ -118,6 +121,8 @@ export async function saved({ file, what }) {}
 
 ## 알아 둘 것
 
+- 2초마다 새로 읽어요. 다른 탭을 보고 있으면 15초마다 읽고, 돌아오면 바로 읽어요.
+- 세션이 다섯 이상인 프로젝트는 팀으로 모여 앉고, 그보다 적으면 창가에 한 자리씩 앉아요. 팀이 여럿이면 책상이 작아져요.
 - 앱이 남기는 파일의 모양은 공개된 약속이 아니에요. 앱이 바뀌면 멈출 수 있고, 그때는 짐작하지 않고 "세션을 읽지 못해요"라고 말해요. 고칠 곳은 `sessions.mjs` 하나예요. Claude 19.56994.1(2026년 12월)에서 확인했어요.
 - 터미널에서 연 세션은 나오지 않아요.
 - 할 일과 물음은 세션이 앱에 적어 둔 것을 읽어요. 적지 않은 세션은 요약만 보여요.

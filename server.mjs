@@ -11,7 +11,7 @@ import { buildOffice, pick } from './office.mjs';
 import { Clash, openPapers } from './papers.mjs';
 import { createReader } from './sessions.mjs';
 
-const PAGE = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/dom.js': ['dom.js', 'text/javascript'], '/papers.js': ['papers.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'] }; // 내주는 파일은 이것뿐이다
+const PAGE = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/dom.js': ['dom.js', 'text/javascript'], '/papers.js': ['papers.js', 'text/javascript'], '/plan.js': ['plan.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'] }; // 내주는 파일은 이것뿐이다
 const BIG = 1_000_000; // 받는 글의 끝
 const HEAD = {
   'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cross-origin-resource-policy': 'same-origin',

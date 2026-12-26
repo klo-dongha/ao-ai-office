@@ -1,5 +1,6 @@
 // 화면이 함께 쓰는 작은 것들. 글은 모두 글자로만 넣어, 글 속의 태그가 살아나지 않는다
 export const $ = (s) => document.querySelector(s);
+export const WORD = { work: '일하는 중', wait: '명령 도는 중', ask: '답 기다림', stop: '멈춤', rest: '쉬는 중', empty: '빈자리' };
 
 export function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);

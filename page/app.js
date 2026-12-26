@@ -1,11 +1,11 @@
 // 2초마다 지금 모습을 받아 바뀐 자리만 다시 그린다. 여기서는 보기만 한다. 쓰는 것은 papers.js에 있다
-import { $, changed, fill, forget, h, tick, time } from './dom.js';
+import { $, WORD, changed, fill, forget, h, tick, time } from './dom.js';
 import { draw, leave } from './papers.js';
+import { drawPlan } from './plan.js';
 
-const WORD = { work: '일하는 중', wait: '명령 도는 중', ask: '답 기다림', stop: '멈춤', rest: '쉬는 중', empty: '빈자리' };
 const KEY = { work: ['work', 'wait'], ask: ['ask'], stop: ['stop'], rest: ['rest'] }; // 맨 위에서 함께 세는 상태
 const PAGES = { projects: '프로젝트', chart: '조직도', me: '나에 대해', docs: '공통 문서' };
-const board = $('#board'), chart = $('#chart'), side = $('#side'), about = $('#about'), todo = $('#todo'), notice = $('#notice');
+const plan = $('#plan'), board = $('#board'), chart = $('#chart'), side = $('#side'), about = $('#about'), todo = $('#todo'), notice = $('#notice');
 
 let view = null, picked = null, unfolded = false, people = new Map(), projects = new Map(), got = '', missed = 0, busy = false, timer = 0;
 const seats = new Map(), me = h('button', { type: 'button', class: 'me' });
@@ -23,6 +23,11 @@ function tile(p) {
     h('span', { class: 'top' }, h('b', {}, p.name), hand && h('em', { title: '직접 할 일이 있어요' }, '할 일'), h('span', {}, word), near ? time(near.at, state === 'work') : ''),
     who.length > 1 && h('span', { class: 'crew', role: 'img', 'aria-label': `${who.length}명 가운데 ${works.length}명이 일하고 있어요` }, who.map((x) => h('i', { class: x.state }))),
     h('span', { class: 'line' }, p.now || near?.line), hand && h('span', { class: 'hand' }, '직접 할 일이 있어요'));
+}
+/** 맨 위의 사무실. 창의 너비와 남는 높이에 맞춰 놓는다 */
+function drawOffice() {
+  const rooms = [...projects.values()].map((p) => ({ ...p, who: p.people.map((id) => people.get(id)) })), me = { asks: view.asks.length, todo: view.todo.length }, room = Math.floor(innerHeight * .65 - plan.getBoundingClientRect().top - scrollY); // 아래에 붙은 답할 것 위로 남는 높이
+  if (changed('plan', [plan.clientWidth, room, picked, me, rooms.map((r) => [r.name, r.stage, r.shared, r.who.map((x) => [x.id, x.name, x.lead, x.state, x.at])])])) drawPlan(plan, rooms, me, picked, room);
 }
 function drawBoard() {
   const list = [...projects.values()];
@@ -95,7 +100,7 @@ function drawSide() {
 let was = '';
 function show() {
   const { page, id } = route(), papers = page === 'me' || page === 'docs', lines = [missed > 1 && '연결이 끊겼어요. 다시 잇고 있어요.', ...(view?.notice ?? [])].filter(Boolean);
-  if (was !== page) { if (was) leave(); was = page; $('#floor').hidden = papers; $('#paper').hidden = !papers; board.hidden = page !== 'projects'; chart.hidden = page !== 'chart'; scrollTo(0, 0); }
+  if (was !== page) { if (was) leave(); was = page; $('#floor').hidden = papers; $('#paper').hidden = !papers; plan.hidden = board.hidden = page !== 'projects'; chart.hidden = page !== 'chart'; scrollTo(0, 0); }
   if (changed('notice', lines)) notice.replaceChildren(...lines.map((t) => h('p', {}, t)));
   if (view) {
     people = new Map(view.teams.flatMap((t) => t.people.map((p) => [p.id, { ...p, full: t.people.length < 2 ? t.name || p.name : `${t.name} ${p.name}` }])));
@@ -104,7 +109,7 @@ function show() {
     const count = Object.entries(KEY).map(([s, same]) => [s, [...people.values()].filter((p) => same.includes(p.state)).length]);
     if (changed('key', count)) $('#key').replaceChildren(...count.filter(([s, n]) => n || s !== 'stop').map(([s, n]) => h('li', { class: s }, h('i', {}), WORD[s], ' ', h('b', {}, String(n)))));
     if (changed('menu', [page, view.has, view.open])) fill($('#menu'), Object.entries(PAGES).filter(([k]) => view.has[k] ?? true).map(([k, name]) => h('a', { href: `#${k}`, 'aria-current': k === page && 'page' }, name, k === 'me' && view.open ? h('span', { class: 'badge', 'aria-label': `여쭐 것 ${view.open}` }, view.open) : '')));
-    if (!papers) { if (page === 'chart') drawChart(); else drawBoard(); drawSide(); fit(); }
+    if (!papers) { if (page === 'chart') drawChart(); else { drawOffice(); drawBoard(); } drawSide(); fit(); }
     document.title = `${view.asks.length ? `(${view.asks.length}) ` : ''}ao-ai office`;
   }
   if (papers) draw(page, id);
@@ -118,7 +123,7 @@ function fit() {
 function choose(id) {
   const from = picked, inside = about.contains(document.activeElement);
   picked = !id || id === picked ? null : id; show(); side.scrollTop = 0;
-  if (inside && from && !picked) document.querySelector(`#floor > :not([hidden]) [data-id="${CSS.escape(from)}"]`)?.focus({ preventScroll: true });
+  if (inside && from && !picked) document.querySelector(`.column > :not([hidden]) [data-id="${CSS.escape(from)}"]`)?.focus({ preventScroll: true });
 }
 $('#floor').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && view) choose(b.dataset.id); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && picked) choose(null); });
@@ -139,6 +144,7 @@ async function look() {
   timer = setTimeout(look, document.hidden ? 15_000 : 2_000);
 }
 addEventListener('resize', fit);
+new ResizeObserver(() => { if (view && !plan.hidden) { drawOffice(); tick(); fit(); } }).observe(plan);
 addEventListener('hashchange', () => { picked = null; show(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) look(); });
 look();

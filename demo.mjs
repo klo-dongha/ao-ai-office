@@ -33,7 +33,7 @@ const all = [
 ];
 const details = new Map(all.map(([m, d]) => [m.id, { ...none, ...d }]));
 const reader = { list: async () => ({ app: true, trouble: null, sessions: all.map(([m]) => m) }), detail: async (id) => details.get(id) };
-const apps = [{ name: '날씨 앱', folders: ['weather'] }, { name: '지도 앱', folders: ['maps'] }, { name: '블로그', folders: ['blog'] }, { name: '가계부', folders: ['budget'] }, { name: '사진 정리', folders: ['photos'] }, { name: '할 일 앱', folders: ['todo'] }, { name: '영어 공부', folders: ['english'] }];
+const apps = [{ name: '날씨 앱', folders: ['weather'] }, { name: '지도 앱', folders: ['maps'] }, { name: '블로그', folders: ['blog'], shared: true }, { name: '가계부', folders: ['budget'] }, { name: '사진 정리', folders: ['photos'] }, { name: '할 일 앱', folders: ['todo'] }, { name: '영어 공부', folders: ['english'] }];
 const team = (name, role, more = {}) => ({ app: '날씨 앱', name, role, ...more });
 const look = () => ({
   names: { lead: team('팀장', '할 일을 나눠 맡겨요.', { lead: true }), design: team('디자인', '화면을 그려요.'), dev: team('개발', '앱을 만들어요.'), test: team('검사', '만든 것을 써 봐요.'), words: team('글', '화면과 소개의 글을 써요.'), numbers: team('숫자 보기', '얼마나 쓰는지 봐요.', { empty: true }) },

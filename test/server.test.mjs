@@ -24,7 +24,7 @@ async function open(t, more = {}) {
 
 test('페이지와 조직도를 준다', async (t) => {
   const { ask, see } = await open(t);
-  for (const [at, type] of [['/', 'text/html'], ['/app.js', 'text/javascript'], ['/dom.js', 'text/javascript'], ['/papers.js', 'text/javascript'], ['/style.css', 'text/css']]) { const r = await ask(at); assert.equal(r.status, 200, at); assert.ok(r.headers['content-type'].startsWith(type)); }
+  for (const [at, type] of [['/', 'text/html'], ['/app.js', 'text/javascript'], ['/dom.js', 'text/javascript'], ['/papers.js', 'text/javascript'], ['/plan.js', 'text/javascript'], ['/style.css', 'text/css']]) { const r = await ask(at); assert.equal(r.status, 200, at); assert.ok(r.headers['content-type'].startsWith(type)); }
   const v = await see();
   assert.deepEqual([v.has, v.open, v.projects.map((p) => [p.name, p.stage, p.people])], [{ me: false, docs: false }, 0, [['app', '', ['local_a']]]]);
   assert.deepEqual([v.notice, v.asks, v.todo, v.people.map((p) => [p.team, p.name, p.state])], [[], [], [], [['app', 'local_a', 'rest']]]);
