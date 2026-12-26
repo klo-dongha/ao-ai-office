@@ -169,7 +169,7 @@ export function createReader({
         files.set(f, { stamp, lacks, wrote: st.mtimeMs, data: {
           id: d.sessionId, cli: d.cliSessionId, title: words(d.title) || path.basename(d.cwd ?? '') || '이름 없는 세션', folder: d.cwd ?? '', model: words(d.model), effort: words(d.effort),
           archived: !!d.isArchived, scheduled: !!d.scheduledTaskId, task: d.scheduledTaskId ?? null, createdAt: d.createdAt ?? 0, lastAt: d.lastActivityAt ?? 0, edgeAt: d.lastTurnEdgeAt ?? 0,
-          turnAt: typeof d.turnOpenAt === 'number' ? d.turnOpenAt : null, failedAt: d.error && typeof d.errorAt === 'number' ? d.errorAt : null, asked: !!d.standingAsk, summary: words(d.turnWrapUp?.description) || words(d.postTurnSummary?.status_detail),
+          turnAt: typeof d.turnOpenAt === 'number' ? d.turnOpenAt : null, failedAt: d.error && typeof d.errorAt === 'number' ? d.errorAt : null, asked: !!d.standingAsk, askedAt: typeof d.standingAsk?.at === 'number' ? d.standingAsk.at : null, summary: words(d.turnWrapUp?.description) || words(d.postTurnSummary?.status_detail),
         } });
       } catch { /* 다음 차례에 다시 읽는다 */ }
     }));

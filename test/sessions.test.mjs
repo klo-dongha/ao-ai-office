@@ -235,3 +235,9 @@ test('대화 기록이 아직 없어도 괜찮다', async (t) => {
   await h.say('cli-local_a', wrap({ recap: '이제 있어요.' }));
   assert.equal((await r.detail('local_a')).recaps.length, 1);
 });
+
+test('답을 기다리는 표시와 그때를 읽는다', async (t) => {
+  const h = await home(t); await h.session('local_a', { standingAsk: { at: 7000, id: 'x' } }); await h.session('local_b');
+  const by = Object.fromEntries((await h.reader().list()).sessions.map((s) => [s.id, [s.asked, s.askedAt]]));
+  assert.deepEqual(by, { local_a: [true, 7000], local_b: [false, null] });
+});

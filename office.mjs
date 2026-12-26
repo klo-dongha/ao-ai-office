@@ -36,6 +36,9 @@ function stopped({ why, until }, now) {
 /** 적어 둔 할 일이 지금 차례의 것인가. 새 말로 시작한 차례에 남은 앞의 것은 아니고, 알림으로 저절로 이어진 차례에 남은 것은 맞다 */
 const current = (m, d) => !!d.plan && m.turnAt !== null && d.plan.at >= Math.min(m.turnAt, d.toldAt || m.turnAt);
 
+/** 앱은 그 세션에서 답할 때까지 물음 표시를 남겨 둔다. 물은 뒤에 물을 것 없이 마쳤다고 적었으면, 답이 다른 길로 와서 끝난 물음이다 */
+const settled = (m, d) => m.askedAt > 0 && !d.ask && d.recaps[0]?.at > m.askedAt && !asking(d.recaps[0].text);
+
 /** 위에서부터 보고 맞는 것 하나를 고른다. more는 설정의 extra가 이 세션에 더한 것 */
 export function stateOf(m, d, { app = true, more = {}, now }) {
   const busy = app && working(m, now), steps = busy && current(m, d) ? d.plan.steps : [];
@@ -45,7 +48,7 @@ export function stateOf(m, d, { app = true, more = {}, now }) {
   if (app && m.waiting === 'permission') return { state: 'ask', line: `허락해 주세요${doing ? `: ${doing}` : '.'}` };
   if (app && m.waiting) return { state: 'ask', line: q };
   if (busy) return { state: 'work', line: doing || (steps.length && d.plan.at >= m.turnAt ? '마무리하고 있어요.' : now - m.turnAt < 1.5 * MIN ? '방금 시작했어요.' : '무엇을 하는지 적어 두지 않았어요.') };
-  if (m.asked) return { state: 'ask', line: q };
+  if (m.asked && !settled(m, d)) return { state: 'ask', line: q };
   if (d.stop && now - Math.max(d.stop.at, d.stop.until ?? 0) < DAY) return { state: 'stop', line: stopped(d.stop, now) };
   if (more.hold?.until > now) return { state: 'wait', line: `${more.hold.why}. ${clockName(more.hold.until, now)}까지예요.` };
   if (app && m.shell) return { state: 'wait', line: '켜 둔 명령이 끝나기를 기다려요.' };
