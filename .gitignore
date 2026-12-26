@@ -1,0 +1,5 @@
+.DS_Store
+node_modules/
+# 저마다의 설정은 올리지 않는다
+/config*.json
+/*.local.*
