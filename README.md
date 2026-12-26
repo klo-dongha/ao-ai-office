@@ -1,10 +1,10 @@
-# 한줄
+# ao-ai office
 
 Claude 데스크톱 앱에서 도는 여러 세션을 한 줄에 하나씩 보여 주는 화면이에요. 지금 나를 기다리는 세션이 무엇인지 바로 알려고 만들었어요.
 
 ![지어낸 세션으로 찍은 화면](docs/screen.png)
 
-> **In English:** Hanjul ("one line") lists the Claude Code sessions in the Claude desktop app on your Mac, one line each: which ones are waiting for you, which are working, and which are idle. It runs locally, only reads, sends nothing out, and has no dependencies. The interface is in Korean.
+> **In English:** ao-ai office lists the Claude Code sessions in the Claude desktop app on your Mac, one line each: which ones are waiting for you, which are working, and which are idle. It runs locally, only reads, sends nothing out, and has no dependencies. The interface is in Korean.
 
 ## 보이는 것
 
@@ -23,14 +23,14 @@ Claude 데스크톱 앱에서 도는 여러 세션을 한 줄에 하나씩 보�
 맥과 Claude 데스크톱 앱, Node.js 20.11 이상이 있으면 돼요. 따로 설치할 것은 없어요.
 
 ```bash
-git clone https://github.com/klo-dongha/hanjul
+git clone https://github.com/klo-dongha/ao-ai-office
 ```
 
 ```bash
-node hanjul/server.mjs --open
+node ao-ai-office/server.mjs --open
 ```
 
-http://localhost:4748 이 열려요. 다른 포트는 `--port 5000`처럼 적어요. 내 세션을 읽지 않고 모습만 보려면 `node hanjul/demo.mjs`를 켜세요.
+http://localhost:4748 이 열려요. 다른 포트는 `--port 5000`처럼 적어요. 내 세션을 읽지 않고 모습만 보려면 `node ao-ai-office/demo.mjs`를 켜세요.
 
 ## 이름 붙이기
 

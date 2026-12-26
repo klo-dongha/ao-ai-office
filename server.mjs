@@ -1,4 +1,4 @@
-// 한줄. 이 맥에서 도는 Claude 세션을 한 줄에 하나씩 보여 준다.
+// ao-ai office. 이 맥에서 도는 Claude 세션을 한 줄에 하나씩 보여 준다.
 // 이 맥 안에서만 열리고, 읽기만 하고, 밖으로 아무것도 보내지 않는다.
 // 켜는 법: node server.mjs [--open] [--port 4748] [--config 설정.json]
 import { execFile } from 'node:child_process';
@@ -55,7 +55,7 @@ if (import.meta.filename === (await fs.realpath(process.argv[1] ?? '').catch(() 
   const port = Number(values.port ?? process.env.PORT) || 4748, url = `http://localhost:${port}/`;
   try {
     await startServer({ port, ...(values.config ? await openConfig(values.config) : {}) });
-    console.log(`한줄을 켰어요: ${url}\n끄려면 Ctrl+C를 누르세요.`);
+    console.log(`ao-ai office를 켰어요: ${url}\n끄려면 Ctrl+C를 누르세요.`);
   } catch (e) {
     if (e.code !== 'EADDRINUSE') throw e;
     console.log(`이미 켜져 있어요: ${url}`);

@@ -8,7 +8,7 @@ let clock = 0;
 const stamp = (at) => new Date(at ?? 1_800_000_000_000 + ++clock * 1000).toISOString();
 
 export async function fakeHome() {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'hanjul-'));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ao-ai-office-'));
   const appDir = path.join(dir, 'app'), claudeDir = path.join(dir, 'claude');
   const sessions = path.join(appDir, 'claude-code-sessions', 'a', 'b');
   const talks = path.join(claudeDir, 'projects', '-x-work');

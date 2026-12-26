@@ -68,7 +68,7 @@ function show() {
       const mine = view.rows.filter((r) => r.group === g.id);
       g.n.textContent = mine.length || ''; g.el.hidden = !mine.length && g.id !== 'ask';
       put(g.rows, mine.length ? mine.map(draw) : [none]);
-      if (g.id === 'ask') document.title = `${mine.length ? `(${mine.length}) ` : ''}한줄`;
+      if (g.id === 'ask') document.title = `${mine.length ? `(${mine.length}) ` : ''}ao-ai office`;
     }
     const ids = new Set(view.rows.map((r) => r.id));
     for (const id of lines.keys()) if (!ids.has(id)) lines.delete(id);

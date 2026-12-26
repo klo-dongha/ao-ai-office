@@ -62,7 +62,7 @@ test('잠깐 사이에 여러 번 물어도 한 번만 읽는다', async (t) => 
 });
 
 test('설정 파일로 이름을 붙이고 줄을 더한다. 더하는 쪽이 깨져도 나머지는 보인다', async (t) => {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'hanjul-')); t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ao-ai-office-')); t.after(() => fs.rm(dir, { recursive: true, force: true }));
   await fs.writeFile(path.join(dir, 'config.json'), JSON.stringify({ root: '..', apps: [{ name: '일기', folders: ['diary'] }], extra: 'more.mjs' }));
   await fs.writeFile(path.join(dir, 'more.mjs'), "export const look = ({ sessions }) => { if (sessions.length > 1) throw new Error('깨짐'); return { names: { local_a: { app: '일기', name: '개발' } }, todo: [{ id: '1', app: '일기', title: '써 보기', at: 1 }], notice: ['알릴 것'] }; };");
   const config = await openConfig(path.join(dir, 'config.json'));
