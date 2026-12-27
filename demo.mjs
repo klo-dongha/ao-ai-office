@@ -8,7 +8,7 @@ import { startServer } from './server.mjs';
 const MIN = 60_000, HOUR = 60 * MIN, now = Date.now(), ago = (min) => now - min * MIN;
 const none = { plan: null, recaps: [], ask: null, stop: null, toldAt: 0 };
 let born = 0;
-const session = (id, title, folder, lastAt, more = {}) => ({ id, title, folder: `/work/${folder}`, model: 'claude-opus-5-6', effort: 'high', archived: false, scheduled: false, task: null, createdAt: ++born, lastAt, turnAt: null, alive: true, waiting: null, asked: false, shell: false, summary: '', ...more });
+const session = (id, title, folder, lastAt, more = {}) => ({ id, title, folder: `/work/${folder}`, model: 'claude-opus-5-6', effort: 'high', archived: false, scheduled: false, task: null, createdAt: ++born, lastAt, turnAt: null, alive: true, waiting: null, waitAt: null, asked: false, shell: false, summary: '', ...more });
 const steps = (done, now, ...next) => [...done.map((text) => ({ text, state: 'done' })), { text: now, state: 'now' }, ...next.map((text) => ({ text, state: 'next' }))];
 const did = (min, text) => ({ recaps: [{ at: ago(min), text }] });
 
@@ -26,7 +26,7 @@ const all = [
   [session('fetch', '지도 앱 새 지도 받기', 'maps', ago(260), { scheduled: true, task: 'new-maps' }), did(260, '새 지도 열두 장을 받았어요.')],
   [session('edit', '블로그 글 다듬기', 'blog', ago(50)), { stop: { why: 'limit', until: now + 2 * HOUR, at: ago(50) }, ...did(130, '첫 글을 다듬었어요.') }],
   [session('new', '블로그 새 글', 'blog', ago(200)), did(200, '글감 다섯 개를 찾아 적어 두었어요.')],
-  [session('budget', '가계부', 'budget', ago(1), { turnAt: ago(9), waiting: 'permission' }), { plan: { at: ago(2), steps: steps(['예전 표 읽기'], '새 표로 옮기기', '합계 맞춰 보기') } }],
+  [session('budget', '가계부', 'budget', ago(1), { turnAt: ago(9), waiting: 'permission', waitAt: ago(2) }), { plan: { at: ago(2), steps: steps(['예전 표 읽기'], '새 표로 옮기기', '합계 맞춰 보기') } }],
   [session('photos', '사진 정리', 'photos', now, { turnAt: ago(2) }), { plan: { at: ago(1), steps: steps(['겹치는 사진 찾기', '남길 것 고르기', '목록 만들기'], '목록과 사진 견주기') } }],
   [session('todo', '할 일 앱', 'todo', ago(70)), did(70, '알림이 두 번 오던 것을 고쳤어요. 시험 42개를 모두 통과했어요.')],
   [session('english', '영어 공부', 'english', ago(6), { shell: true }), did(6, '단어장을 만드는 명령을 켜 두었어요. 끝나면 이어서 볼게요.')],

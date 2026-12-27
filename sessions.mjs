@@ -192,10 +192,11 @@ export function createReader({
 
   return {
     /** 앱은 앱이 보낸 말로 시작한 차례에만 turnOpenAt을 적는다. 명령이 끝났다는 알림이나 하위 에이전트의 보고로 저절로 시작한 차례는
-     *  프로세스가 적는 status로 안다. 시작한 때는 앱이 차례의 앞뒤에 적는 lastTurnEdgeAt이고, 아직 적지 못했으면 status가 바뀐 때다 */
+     *  프로세스가 적는 status로 안다. 시작한 때는 앱이 차례의 앞뒤에 적는 lastTurnEdgeAt이고, 아직 적지 못했으면 status가 바뀐 때다.
+     *  waitAt은 창이 뜬 때다 */
     async list() {
       const [read, processes] = await Promise.all([readSessions(), ps()]), live = await readLive(processes);
-      const sessions = read.filter((f) => f.data.id).map(({ data }) => { const { edgeAt, ...m } = data, l = live.get(m.id); return { ...m, turnAt: m.turnAt ?? (l && l.busyAt !== null ? Math.max(edgeAt, l.busyAt) : null), alive: !!l, waiting: l?.waiting ?? null, shell: l?.shell ?? false }; });
+      const sessions = read.filter((f) => f.data.id).map(({ data }) => { const { edgeAt, ...m } = data, l = live.get(m.id); return { ...m, turnAt: m.turnAt ?? (l && l.busyAt !== null ? Math.max(edgeAt, l.busyAt) : null), alive: !!l, waiting: l?.waiting ?? null, waitAt: l?.waiting ? l.busyAt : null, shell: l?.shell ?? false }; });
       metas = new Map(sessions.map((s) => [s.id, s]));
       const newest = [...read].sort((a, b) => b.wrote - a.wrote).slice(0, 10), odd = newest.filter((f) => f.lacks.length).length * 2 > newest.length; // 한두 파일이 이상한 것은 앱이 바뀐 것이 아니다
       return { at: Date.now(), app: processes.some((p) => APP.test(p.command)), trouble: odd || !read.some((f) => f.data.cli) ? '세션 파일의 모양이 바뀌었어요' : null, sessions };

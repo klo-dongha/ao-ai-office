@@ -44,6 +44,16 @@ test('살아 있는 세션의 허락 창과 물음 창만 본다', async (t) => 
   assert.deepEqual(by, { local_a: ['permission', true], local_b: ['input', true], local_c: [null, false], local_d: [null, true] });
 });
 
+test('창이 뜬 때를 안다. 차례를 시작한 때가 아니다', async (t) => {
+  const h = await home(t), turn = { turnOpenAt: 3000, lastTurnEdgeAt: 5000 };
+  await h.session('local_a', turn); await h.live(11, 'local_a', { status: 'waiting', waitingFor: 'permission prompt', statusUpdatedAt: 9000 });
+  await h.session('local_b', turn); await h.live(12, 'local_b', { status: 'waiting', waitingFor: 'input needed', statusUpdatedAt: 8000 });
+  await h.session('local_c', turn); await h.live(13, 'local_c', { status: 'busy', statusUpdatedAt: 9000 });
+  await h.session('local_d', turn); await h.dead(14, 'local_d', { status: 'waiting', waitingFor: 'permission prompt', statusUpdatedAt: 9000 });
+  const by = Object.fromEntries((await h.reader().list()).sessions.map((s) => [s.id, [s.turnAt, s.waitAt]]));
+  assert.deepEqual(by, { local_a: [3000, 9000], local_b: [3000, 8000], local_c: [3000, null], local_d: [3000, null] });
+});
+
 test('뒤에서 도는 명령을 안다', async (t) => {
   const h = await home(t);
   await h.session('local_a'); await h.session('local_b');

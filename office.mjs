@@ -77,7 +77,7 @@ export function personOf(m, d, { more = {}, app = true, now, ...config }) {
   const asked = me.waiting === 'permission' ? null : more.ask ?? d.ask, short = team && m.title.startsWith(team) ? m.title.slice(team.length).replace(/^[\s:,-]+/, '') : '';
   return {
     id: m.scheduled ? `task:${m.task}` : m.id, team, name: more.name ?? (short || m.title), title: m.title, role: more.role ?? '', lead: !!more.lead, scheduled: m.scheduled, state: s.state, line: s.line, job: more.job ?? '',
-    at: s.state === 'work' ? m.turnAt : s.state === 'stop' ? d.stop.at : s.state === 'ask' && asked?.at && !me.waiting ? asked.at : last,
+    at: s.state === 'work' ? m.turnAt : s.state === 'stop' ? d.stop.at : s.state !== 'ask' ? last : me.waiting ? me.waitAt : asked?.at || last,
     ask: asked && askOf(asked.q, more.ask ? more.ask.options ? more.ask : d.ask : asked), steps: current(me, d) && app && working(me, now) ? d.plan.steps : [],
     log: d.recaps.length ? d.recaps : m.summary ? [{ at: m.lastAt, text: m.summary }] : [], model: [modelName(m.model), m.effort].filter(Boolean).join(', '), link: linkOf(m.id),
   };

@@ -174,6 +174,12 @@ test('일감의 물음에도 세션이 마치며 적은 고를 것이 붙는다.
   assert.equal(personOf(meta({ ...working, waiting: 'permission' }), d, { more: {}, now: NOW }).ask, null);
 });
 
+test('창이 떠 있으면 차례를 시작한 때가 아니라 창이 뜬 때를 보인다', () => {
+  const at = (m, d) => personOf(meta({ ...working, ...m }), detail(d), { now: NOW }).at;
+  assert.equal(at({ waiting: 'permission', waitAt: NOW - 2 * MIN }), NOW - 2 * MIN);
+  assert.equal(at({ waiting: 'input', waitAt: NOW - MIN }, { ask: { at: NOW - HOUR, q: '앞에서 물은 것?', options: [] } }), NOW - MIN);
+});
+
 test('프로젝트: 표의 차례와 단계대로, 표에 없는 것은 뒤에, 세션이 없어도 보인다', () => {
   const details = new Map([[meta({ id: 'a', folder: '/x/map' }), detail()], [meta({ id: 'b', folder: '/x/map', lastAt: NOW - MIN }), detail()], [meta({ id: 'c', folder: '/x/none' }), detail()]]), row = (name, stage, mine = '') => ({ name, stage, now: '지금', mine });
   const v = buildOffice({ details, now: NOW, apps: [{ name: '지도', folders: ['map'] }], projects: [row('게임', '닫은 앱'), row('지도', '만드는 중', '색 고르기')] });
