@@ -9,6 +9,7 @@ const MB = 1024 * 1024;
 const SPANS = [4 * MB, 16 * MB, 64 * MB]; // 처음 여는 기록은 끝에서 이만큼씩 넓혀 찾는다
 const CHUNK = 4 * MB;
 const RECAPS = 6;
+const QUIET = 15 * 60_000; // 하위 에이전트는 일하는 동안 길어야 10분쯤 조용하다. 이보다 오래 조용하면 끊긴 것으로 본다
 const NEEDED = ['sessionId', 'isArchived', 'lastActivityAt', 'cwd']; // cliSessionId는 막 열었거나 대화를 비운 세션에는 없다
 const APP = /\/Claude\.app\/Contents\/MacOS\/Claude(\s|$)/;
 
@@ -149,6 +150,7 @@ export function createReader({
   const files = new Map(); // 세션 파일 → { stamp, data, lacks }
   const talks = new Map(); // 대화 번호 → Talk
   const looked = new Map(); // 대화 번호 → 기록을 마지막으로 찾아본 때
+  const helpers = new Map(); // 하위 에이전트의 폴더 → { at, open }
   let metas = new Map();
 
   const names = async (dir) => { try { return await fs.readdir(dir); } catch { return []; } };
@@ -175,7 +177,7 @@ export function createReader({
     }));
     return [...files.values()];
   }
-  /** 켜져 있는 세션 프로세스: 앱의 세션 번호 → { waiting, shell, busyAt } */
+  /** 켜져 있는 세션 프로세스: 앱의 세션 번호 → { waiting, shell, since, busyAt } */
   async function readLive(processes) {
     const byPid = new Map(processes.map((p) => [p.pid, p])), shells = new Set(processes.filter((p) => p.command.includes('shell-snapshots')).map((p) => p.ppid)), live = new Map();
     const dir = path.join(claudeDir, 'sessions');
@@ -184,19 +186,34 @@ export function createReader({
       if (!/claude/i.test(byPid.get(pid)?.command ?? '')) return; // 죽은 프로세스가 남긴 파일
       try {
         const d = JSON.parse(await fs.readFile(path.join(dir, f), 'utf8'));
-        if (d.hostSessionId) live.set(d.hostSessionId, { waiting: d.status !== 'waiting' ? null : d.waitingFor === 'permission prompt' ? 'permission' : 'input', shell: shells.has(pid), busyAt: ['busy', 'waiting'].includes(d.status) ? d.statusUpdatedAt ?? 0 : null });
+        if (d.hostSessionId) live.set(d.hostSessionId, { waiting: d.status !== 'waiting' ? null : d.waitingFor === 'permission prompt' ? 'permission' : 'input', shell: shells.has(pid), since: d.startedAt ?? 0, busyAt: ['busy', 'waiting'].includes(d.status) ? d.statusUpdatedAt ?? 0 : null });
       } catch { /* 쓰이는 도중 */ }
     }));
     return live;
   }
 
+  /** 저절로 깨어난 하위 에이전트가 일하기 시작한 때. 없으면 null. 앱은 하위 에이전트가 멈추면 meta에 finished를 적고, 깨우면 지운다.
+   *  그때마다 파일을 통째로 바꿔 끼워서 폴더의 고친 때만 보면 된다. 프로세스가 켜지기 전에 시작한 것은 그때 함께 끊겼다 */
+  async function helpedAt(meta, since) {
+    const talk = meta.cli && await find(meta), dir = talk && path.join(talk.file.slice(0, -'.jsonl'.length), 'subagents'), when = async (f) => { try { return (await fs.stat(f)).mtimeMs; } catch { return 0; } };
+    const at = dir ? await when(dir) : 0;
+    if (!at) return null;
+    if (helpers.get(dir)?.at !== at) {
+      const open = await Promise.all((await names(dir)).filter((f) => f.endsWith('.meta.json')).map(async (f) => { try { return JSON.parse(await fs.readFile(path.join(dir, f), 'utf8')).finished ? null : path.join(dir, f); } catch { return null; } }));
+      helpers.set(dir, { at, open: open.filter(Boolean) });
+    }
+    const on = await Promise.all(helpers.get(dir).open.map(async (f) => { const from = await when(f); return from >= since && Date.now() - await when(f.replace(/\.meta\.json$/, '.jsonl')) < QUIET ? from : null; }));
+    const first = Math.min(...on.filter(Boolean));
+    return Number.isFinite(first) ? Math.round(first) : null;
+  }
+
   return {
     /** 앱은 앱이 보낸 말로 시작한 차례에만 turnOpenAt을 적는다. 명령이 끝났다는 알림이나 하위 에이전트의 보고로 저절로 시작한 차례는
      *  프로세스가 적는 status로 안다. 시작한 때는 앱이 차례의 앞뒤에 적는 lastTurnEdgeAt이고, 아직 적지 못했으면 status가 바뀐 때다.
-     *  waitAt은 창이 뜬 때다 */
+     *  차례를 마친 뒤 하위 에이전트만 저절로 깨어나 일하면 status도 idle이라 하위 에이전트의 파일로 안다. waitAt은 창이 뜬 때다 */
     async list() {
       const [read, processes] = await Promise.all([readSessions(), ps()]), live = await readLive(processes);
-      const sessions = read.filter((f) => f.data.id).map(({ data }) => { const { edgeAt, ...m } = data, l = live.get(m.id); return { ...m, turnAt: m.turnAt ?? (l && l.busyAt !== null ? Math.max(edgeAt, l.busyAt) : null), alive: !!l, waiting: l?.waiting ?? null, waitAt: l?.waiting ? l.busyAt : null, shell: l?.shell ?? false }; });
+      const sessions = await Promise.all(read.filter((f) => f.data.id).map(async ({ data }) => { const { edgeAt, ...m } = data, l = live.get(m.id); return { ...m, turnAt: m.turnAt ?? (!l ? null : l.busyAt !== null ? Math.max(edgeAt, l.busyAt) : await helpedAt(m, l.since)), alive: !!l, waiting: l?.waiting ?? null, waitAt: l?.waiting ? l.busyAt : null, shell: l?.shell ?? false }; }));
       metas = new Map(sessions.map((s) => [s.id, s]));
       const newest = [...read].sort((a, b) => b.wrote - a.wrote).slice(0, 10), odd = newest.filter((f) => f.lacks.length).length * 2 > newest.length; // 한두 파일이 이상한 것은 앱이 바뀐 것이 아니다
       return { at: Date.now(), app: processes.some((p) => APP.test(p.command)), trouble: odd || !read.some((f) => f.data.cli) ? '세션 파일의 모양이 바뀌었어요' : null, sessions };

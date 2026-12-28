@@ -27,6 +27,31 @@ test('알림으로 저절로 시작한 차례도 일하는 중이다. 앱은 그
   assert.deepEqual(at, { local_woken: 5000, local_fresh: 6000, local_asks: 5500, local_idle: null, local_said: 3000, local_gone: null });
 });
 
+test('알림으로 저절로 깨어난 하위 에이전트가 일하면 그 세션도 일하는 중이다. 그때 status는 idle이다', async (t) => {
+  const h = await home(t), now = Math.floor(Date.now() / 1000) * 1000, ago = (m) => now - m * 60_000; let pid = 40;
+  const open = async (id, helper, { alive = true } = {}) => {
+    await h.session(`local_${id}`, { lastTurnEdgeAt: ago(50) }); await h.helper(`cli-local_${id}`, 'a1', helper);
+    if (alive) await h.live(++pid, `local_${id}`, { statusUpdatedAt: ago(50), startedAt: ago(60) });
+  };
+  await open('long', { at: ago(40), wrote: ago(12) }); // 10분짜리 명령을 돌리는 동안은 적을 것이 없다
+  await open('woke', { at: ago(20), wrote: ago(1) });
+  await open('done', { at: ago(20), wrote: ago(1), finished: true });
+  await open('stuck', { at: ago(40), wrote: ago(20) }); h.processes.push({ pid: 900, ppid: pid, command: '/bin/zsh -c source /x/.claude/shell-snapshots/snap.sh && eval watch' }); // 그보다 오래 조용하면 끊긴 것이다. 늘 켜 둔 명령이 있어도 그렇다
+  await open('before', { at: ago(70), wrote: ago(1) }); // 프로세스가 켜지기 전에 시작한 것은 그때 함께 끊겼다
+  await open('gone', { at: ago(20), wrote: ago(1) }, { alive: false });
+  const at = Object.fromEntries((await h.reader().list()).sessions.map((s) => [s.id.slice(6), s.turnAt]));
+  assert.deepEqual(at, { long: ago(40), woke: ago(20), done: null, stuck: null, before: null, gone: null });
+});
+
+test('하위 에이전트가 멈추고 깨어나는 것을 볼 때마다 안다', async (t) => {
+  const h = await home(t), at = Math.floor(Date.now() / 1000) * 1000, r = h.reader(), cli = 'cli-local_a', look = async () => (await only(r)).one.turnAt;
+  await h.session('local_a'); await h.live(41, 'local_a', { startedAt: at - 60_000 });
+  assert.equal(await look(), null);
+  await h.helper(cli, 'a1', { at }); assert.equal(await look(), at);
+  await h.helper(cli, 'a1', { at: at + 1000, finished: true }); assert.equal(await look(), null);
+  await h.helper(cli, 'a1', { at: at + 2000 }); await h.helper(cli, 'a2', { at: at + 3000 }); assert.equal(await look(), at + 2000); // 먼저 깨어난 쪽부터 센다
+});
+
 test('제목이 없으면 폴더 이름', async (t) => {
   const h = await home(t);
   await h.session('local_a', { title: undefined, cwd: '/x/my-app' });

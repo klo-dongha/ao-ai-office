@@ -34,6 +34,13 @@ export async function fakeHome() {
     async dead(pid, hostSessionId, extra = {}) {
       await fs.writeFile(path.join(claudeDir, 'sessions', `${pid}.json`), JSON.stringify({ pid, hostSessionId, status: 'busy', ...extra }));
     },
+    /** 하위 에이전트 하나. at은 시작했거나 다시 깨어난 때, wrote는 기록을 마지막으로 적은 때다. 앱처럼 파일을 통째로 바꿔 끼운다 */
+    async helper(cli, id, { finished = false, at = Date.now(), wrote = at } = {}) {
+      const to = path.join(talks, cli, 'subagents'), put = async (f, body, ms) => { await fs.writeFile(`${f}.tmp`, body); await fs.utimes(`${f}.tmp`, new Date(ms), new Date(ms)); await fs.rename(`${f}.tmp`, f); };
+      await fs.mkdir(to, { recursive: true }); await fs.appendFile(talk(cli), '');
+      await put(path.join(to, `agent-${id}.jsonl`), '{}\n', wrote);
+      await put(path.join(to, `agent-${id}.meta.json`), JSON.stringify({ agentType: 'general-purpose', requestShape: 'background', ...(finished && { finished }) }), at);
+    },
     append: (cli, text) => fs.appendFile(talk(cli), text),
     say: (cli, ...records) => fs.appendFile(talk(cli), records.map((r) => JSON.stringify(r) + '\n').join('')),
     reader: (more = {}) => createReader({ appDir, claudeDir, ps: async () => processes, ...more }),
