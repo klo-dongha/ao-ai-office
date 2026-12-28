@@ -1,5 +1,5 @@
 // 함께 쓰는 문서. 프로젝트 표, 나에 대한 것, 나에게 물을 것, 공통 문서를 마크다운 파일 그대로 읽고 쓴다.
-// 쓰는 것은 둘뿐이다: 화면에서 고른 답과 화면에서 고친 문서. 설정에 적은 파일 말고는 건드리지 않는다
+// 쓰는 것은 둘뿐이다: 이 문서의 물음에 고른 답과 화면에서 고친 문서. 설정에 적은 파일 말고는 건드리지 않는다
 import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -20,10 +20,11 @@ export function optionOf(text) {
   return { label, line: line.join('. ').trim(), best: label !== name.trim() };
 }
 /** "## 물음?" 아래의 "- 프로젝트:", "- 왜:", "- 고르기:", "- 답:" */
-export function questionsOf(text) {
+export function questionsOf(text, now = Date.now()) {
+  const whenOf = (s) => { const [, m, d, h, min] = /(\d+)월 (\d+)일 (\d+):(\d+)/.exec(s) ?? []; if (!m) return 0; const at = (y) => new Date(y, m - 1, d, h, min).getTime(), y = new Date(now).getFullYear(); return at(y) > now + 864e5 ? at(y - 1) : at(y); }; // 답한 때에는 해를 적지 않는다
   return String(text ?? '').split(/^## /m).slice(1).map((part) => {
     const [title, ...lines] = part.split('\n'), of = (k) => lines.flatMap((l) => (l.startsWith(`- ${k}:`) ? [l.slice(k.length + 3).trim()] : [])), said = /^(.*?)(?: \((\d+월 \d+일 \d\d:\d\d)\))?$/.exec(of('답')[0] ?? '');
-    return { id: title.trim(), app: of('프로젝트')[0] ?? '', why: of('왜')[0] ?? '', options: of('고르기').map(optionOf), answer: said[1], at: said[2] ?? '' };
+    return { id: title.trim(), app: of('프로젝트')[0] ?? '', why: of('왜')[0] ?? '', options: of('고르기').map(optionOf), answer: said[1], at: said[2] ?? '', when: whenOf(said[2] ?? '') };
   });
 }
 /** 그 물음에 답을 적은 글. 빈 답은 적어 둔 답을 지운다. 그 물음이 없으면 null */
@@ -57,7 +58,7 @@ export function openPapers({ root = '', projects = '', about = '', questions = '
   return {
     has: { me: !!(about || questions), docs: docs.length > 0 },
     projects: async () => tableOf(await read(projects)).map((r) => ({ name: r['프로젝트'] ?? '', stage: r['단계'] ?? '', now: r['지금'] ?? '', mine: r['직접 할 일'] ?? '' })).filter((r) => r.name),
-    open: async () => questionsOf(await read(questions)).filter((q) => !q.answer).length,
+    cards: async () => questionsOf(await read(questions)),
     me: async () => ({ about: await read(about), file: (await files()).find((d) => d.file === about)?.id ?? '', questions: questionsOf(await read(questions)) }),
     answer: (id, text, now = Date.now()) => inTurn(async () => { const next = answerIn(await read(questions), id, text, now); if (next === null) return false; await write(questions, next, `${id} ${text.trim() || '답을 지움'}`); return true; }),
     list: async () => (await Promise.all((await files()).map(async ({ file, ...d }) => {

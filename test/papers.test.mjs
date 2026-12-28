@@ -28,7 +28,7 @@ test('표를 읽는다. 칸이 모자라거나 줄 안에 세로줄이 있어도
 
 test('물음을 읽는다: 까닭, 고를 것, 추천, 답', () => {
   const [a, b] = questionsOf(ASKS);
-  assert.deepEqual(a, { id: '어디에 먼저 낼까요?', app: '지도', why: '글을 옮길지 정해야 해요.', options: [{ label: '세 나라', line: '글을 옮겨요', best: true }, { label: '한 나라', line: '바로 내요. 나중에 넓혀요', best: false }], answer: '', at: '' });
+  assert.deepEqual(a, { id: '어디에 먼저 낼까요?', app: '지도', why: '글을 옮길지 정해야 해요.', options: [{ label: '세 나라', line: '글을 옮겨요', best: true }, { label: '한 나라', line: '바로 내요. 나중에 넓혀요', best: false }], answer: '', at: '', when: 0 });
   assert.deepEqual([b.id, b.app, b.why, b.options, b.answer], ['좋아하는 앱은요?', '모두', '', [], '']);
   assert.deepEqual(questionsOf(''), []); assert.deepEqual(optionOf('그냥'), { label: '그냥', line: '', best: false });
 });
@@ -36,7 +36,7 @@ test('물음을 읽는다: 까닭, 고를 것, 추천, 답', () => {
 test('답은 그 물음에만 적고, 다시 고르면 바꾸고, 비우면 지운다. 나머지 글은 그대로다', () => {
   const one = answerIn(ASKS, '어디에 먼저 낼까요?', '  세 나라\n함께 ', NOW), [a, b] = questionsOf(one);
   assert.deepEqual([a.answer, a.at, b.answer], ['세 나라 함께', '12월 26일 09:05', '']);
-  assert.equal(one.replace('- 답: 세 나라 함께 (12월 26일 09:05)\n', ''), ASKS);
+  assert.equal(one.replace('- 답: 세 나라 함께 (12월 26일 09:05)\n', ''), ASKS); assert.deepEqual([questionsOf(one, NOW)[0].when, questionsOf(one, NOW + 30 * 864e5)[0].when].map((x) => new Date(x).toDateString()), [NOW, NOW].map((x) => new Date(x).toDateString()), '해가 바뀐 뒤에 읽어도 지난해의 답이다');
   assert.equal(questionsOf(answerIn(one, a.id, '한 나라', NOW))[0].answer, '한 나라'); assert.equal(one.match(/- 답:/g).length, 1);
   assert.equal(answerIn(one, a.id, '', NOW), ASKS);
   const last = answerIn(ASKS, '좋아하는 앱은요?', '메모 (노란 것)', NOW); assert.equal(questionsOf(last)[1].answer, '메모 (노란 것)'); assert.equal(answerIn(last, '좋아하는 앱은요?', '', NOW), ASKS);
@@ -58,7 +58,7 @@ async function desk(t, more = {}) {
 test('프로젝트 표와 남은 물음의 수', async (t) => {
   const { papers } = await desk(t);
   assert.deepEqual(await papers.projects(), [{ name: '지도', stage: '만드는 중', now: '그리는 중', mine: '색 고르기' }, { name: '일기', stage: '나온 앱', now: '', mine: '' }]);
-  assert.equal(await papers.open(), 2); assert.equal(await papers.answer('좋아하는 앱은요?', '메모', NOW), true); assert.equal(await papers.open(), 1);
+  const left = async () => (await papers.cards()).filter((q) => !q.answer).length; assert.equal(await left(), 2); assert.equal(await papers.answer('좋아하는 앱은요?', '메모', NOW), true); assert.equal(await left(), 1);
   assert.deepEqual([(await papers.me()).file, (await papers.me()).questions.length], ['me.md', 2]);
 });
 

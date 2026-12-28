@@ -1,5 +1,5 @@
 // ao-ai office. 이 맥에서 도는 Claude 세션을 프로젝트마다 한눈에 보여 준다.
-// 이 맥 안에서만 열리고, 밖으로 아무것도 보내지 않는다. 세션은 읽기만 한다. 쓰는 것은 설정에 적은 문서뿐이다(papers.mjs).
+// 이 맥 안에서만 열리고, 밖으로 아무것도 보내지 않는다. 세션은 읽기만 한다. 쓰는 것은 설정에 적은 문서(papers.mjs)뿐이고, 답할 것에 누른 답은 설정의 extra에 건넨다.
 // 켜는 법: node server.mjs [--open] [--port 4748] [--config 설정.json]
 import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
@@ -7,11 +7,11 @@ import http from 'node:http';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { buildOffice, pick } from './office.mjs';
+import { bare, buildOffice, pick } from './office.mjs';
 import { Clash, openPapers } from './papers.mjs';
 import { createReader } from './sessions.mjs';
 
-const PAGE = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/dom.js': ['dom.js', 'text/javascript'], '/papers.js': ['papers.js', 'text/javascript'], '/plan.js': ['plan.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'] }; // 내주는 파일은 이것뿐이다
+const PAGE = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/dom.js': ['dom.js', 'text/javascript'], '/papers.js': ['papers.js', 'text/javascript'], '/plan.js': ['plan.js', 'text/javascript'], '/inbox.js': ['inbox.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'] }; // 내주는 파일은 이것뿐이다
 const BIG = 1_000_000; // 받는 글의 끝
 const HEAD = {
   'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cross-origin-resource-policy': 'same-origin',
@@ -22,7 +22,7 @@ const HEAD = {
 export async function openConfig(file) {
   const at = (p) => (p ? path.resolve(path.dirname(path.resolve(file)), p) : ''), c = JSON.parse(await fs.readFile(file, 'utf8')), extra = c.extra ? await import(pathToFileURL(at(c.extra))) : {};
   return {
-    apps: c.apps ?? [], hide: c.hide ?? [], root: at(c.root), look: extra.look ?? null,
+    apps: c.apps ?? [], hide: c.hide ?? [], root: at(c.root), look: extra.look ?? null, answered: extra.answered ?? null,
     papers: openPapers({ root: at(c.root), projects: at(c.projects), about: at(c.about), questions: at(c.questions), docs: (c.docs ?? []).map((d) => ({ ...d, path: at(d.path) })), saved: extra.saved ?? null }),
   };
 }
@@ -36,20 +36,28 @@ async function bodyOf(req) {
   try { const v = JSON.parse(Buffer.concat(parts).toString('utf8')); return typeof v?.id === 'string' && typeof v.text === 'string' ? v : null; } catch { return null; }
 }
 
-export async function startServer({ port = 4748, reader = createReader(), apps = [], hide = [], root = '', look = null, papers = openPapers(), keepMs = 1000 } = {}) {
+export async function startServer({ port = 4748, reader = createReader(), apps = [], hide = [], root = '', look = null, answered = null, papers = openPapers(), keepMs = 1000 } = {}) {
   let last = null, at = 0;
-  async function read() {
+  async function see() {
     const now = Date.now(), list = await reader.list().catch(() => null), blind = !list || !!list.trouble, sessions = blind ? [] : list.sessions, app = list?.app ?? true, notice = [], details = new Map();
     let more = {};
     if (blind) notice.push('세션을 읽지 못해요. Claude 앱이 바뀐 것 같아요.');
     else if (!app) notice.push('Claude 앱이 꺼져 있어요.');
     if (look) { try { more = (await look({ sessions, app, blind, now })) ?? {}; } catch (e) { console.error(e); notice.push('설정의 extra를 읽지 못해요.'); } }
     for (const m of pick(sessions, { hide, now })) details.set(m, await reader.detail(m.id));
-    const view = { notice: [...notice, ...(more.notice ?? [])], ...buildOffice({ details, more, apps, root, app, now, projects: await papers.projects() }), has: papers.has, open: await papers.open() };
-    return JSON.stringify(view, (_, x) => (typeof x === 'string' ? x.replaceAll('`', '') : x)); // 요약에 섞인 코드 표시는 뺀다
+    return { notice: [...notice, ...(more.notice ?? [])], ...buildOffice({ details, more, apps, root, app, now, can: !!answered, projects: await papers.projects(), cards: await papers.cards() }), has: papers.has };
+  }
+  const read = async () => JSON.stringify(await see(), (_, x) => (typeof x === 'string' ? bare(x) : x));
+  /** 답할 것에 누른 답. 문서의 물음은 그 문서에 적고, 나머지는 받을 곳에 넘긴다. 이 맥의 어느 프로그램이든 누른 것처럼 보낼 수 있어서, 허락은 여기서 받지 않고 하지 않겠다는 답만 받는다 */
+  async function answer({ id, q, text }) {
+    if (await papers.answer(id, text)) return true;
+    const x = (await see()).inbox.find((i) => bare(i.id) === id && (i.paper || answered)), say = text.trim(); if (!x) return false;
+    if (x.paper) return papers.answer(x.id, say);
+    if (x.q !== q || !x.here || !say || (x.kind === 'allow' && !x.options.slice(1).some((o) => bare(o.label) === say))) throw new Clash();
+    await answered({ id, q: x.q, app: x.team, kind: x.kind, text: say }); return true;
   }
   const GET = { '/api/me': () => papers.me(), '/api/docs': () => papers.list(), '/api/doc': (id) => papers.doc(id) };
-  const POST = { '/api/answer': (v) => papers.answer(v.id, v.text), '/api/doc': (v) => papers.write(v.id, v.text, v.at) };
+  const POST = { '/api/answer': (v) => answer(v).finally(() => { last = null; }), '/api/doc': (v) => papers.write(v.id, v.text, v.at) };
 
   const server = http.createServer(async (req, res) => {
     const say = (status, body, type = 'text/plain') => { res.writeHead(status, { ...HEAD, 'content-type': `${type}; charset=utf-8` }); res.end(body); };

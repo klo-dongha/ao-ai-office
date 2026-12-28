@@ -146,17 +146,62 @@ test('더한 것이 있으면 그 차례대로 앉히고, 이끄는 사람을 �
   assert.deepEqual([v.teams.length, v.teams[0].people[2].link, v.teams[0].people[1].role], [1, '', '기획을 맡아요']);
 });
 
-test('내가 답할 것: 창을 띄우고 기다리는 것이 먼저고, 그다음은 새것부터. 직접 할 일도 준다', () => {
+test('세션마다 마지막에 움직인 때와 물음, 모델을 준다. 직접 할 일도 준다', () => {
   const v = chart([
     [meta({ id: 'asked', asked: true, lastAt: NOW }), detail({ ask: { at: NOW - MIN, q: '어느 쪽?', options: [{ label: '왼쪽', line: '' }] } })], meta({ id: 'work', turnAt: NOW - 3 * MIN }), meta({ id: 'rest' }),
     [meta({ id: 'stop' }), detail({ stop: { why: 'limit', until: null, at: NOW - 30 * MIN } })], meta({ id: 'permit', turnAt: NOW - HOUR, lastAt: NOW - HOUR, waiting: 'permission' }), meta({ id: 'cron', scheduled: true, task: 'week', lastAt: NOW - 2 * HOUR, asked: true }),
   ], { todo: [{ id: 't', app: '일기', title: '폰에서 써 보기', text: '두 폰에서', at: NOW - DAY, session: 'rest' }] });
-  assert.deepEqual(v.asks, ['permit', 'asked', 'stop', 'task:week']);
   const by = Object.fromEntries(v.teams.flatMap((t) => t.people).map((p) => [p.id, p]));
   assert.deepEqual([by.work.at, by.asked.at, by.stop.at, by.rest.at], [NOW - 3 * MIN, NOW - MIN, NOW - 30 * MIN, NOW - 20 * MIN]);
   assert.deepEqual([by.asked.ask, by.permit.ask], [{ q: '어느 쪽?', why: '', options: [{ label: '왼쪽', line: '', best: false }] }, null]);
   assert.deepEqual([by.work.model, by.work.link, by['task:week'].link], ['Opus 5.6, high', 'claude://claude.ai/epitaxy/work', 'claude://claude.ai/epitaxy/cron']);
   assert.deepEqual(v.todo, [{ id: 't', team: '일기', title: '폰에서 써 보기', text: '두 폰에서', at: NOW - DAY, link: 'claude://claude.ai/epitaxy/rest' }]);
+});
+
+/** 답할 것에서 볼 것만: 어떻게 답하는지, 무엇인지 */
+const box = (v, ...more) => v.inbox.map((x) => [x.kind, x.id, x.q, ...more.map((k) => x[k])]);
+const asks = (id, title, q, more = {}) => [meta({ id, title, folder: `/x/work/${title}`, asked: true }), detail({ ask: { at: NOW - MIN, q, options: [{ label: '왼쪽', line: '빨라요' }, { label: '오른쪽', line: '' }], ...more } })];
+
+test('세션이 제 대화에서 물은 것: 고를 것은 여기서 답하고, 창과 허락과 멈춘 것은 그 세션에 가야 한다', () => {
+  const v = chart([asks('a', '글', '어느 쪽?'), asks('b', '그림', '스토어에 올릴까요?'), [meta({ id: 'c', title: '표', folder: '/x/work/표', turnAt: NOW - HOUR, waiting: 'permission', waitAt: NOW - 2 * MIN }), detail()], [meta({ id: 'd', title: '소리', folder: '/x/work/소리' }), detail({ stop: { why: 'error', until: null, at: NOW - MIN } })],
+    [meta({ id: 'e', title: '팀원', folder: '/x/work/팀' }), detail({ stop: { why: 'error', until: null, at: NOW - MIN } })], meta({ id: 'f', title: '모르는 물음', folder: '/x/work/모름', asked: true }), asks('g', '모으는 이', '어느 것부터 답할까요?'), meta({ id: 'h', title: '쉼' })],
+  { direct: /올릴까요/, boss: { id: 'g', name: '모으는 이' }, names: { e: { app: '팀', name: '팀원', watched: true } } });
+  assert.deepEqual(box(v, 'here').sort(), [['go', 'b', '스토어에 올릴까요?', false], ['go', 'c', '허락해 주세요.', false], ['go', 'd', '오류로 멈췄어요. 한마디 하면 이어 가요.', false], ['go', 'f', '답을 기다리고 있어요.', false], ['pick', 'a', '어느 쪽?', true]].sort(), '이끄는 이가 깨울 세션(e)과 모으는 세션(g)은 빼고, 쉬는 세션(h)은 답할 것이 없다');
+  const a = v.inbox.find((x) => x.id === 'a'); assert.deepEqual([a.team, a.by, a.options.map((o) => [o.label, o.best]), a.stuck, a.link, a.said], ['글', 'a', [['왼쪽', true], ['오른쪽', false]], true, 'claude://claude.ai/epitaxy/a', null]);
+  assert.deepEqual(v.boss, { name: '모으는 이', link: 'claude://claude.ai/epitaxy/g' }); assert.equal(chart([meta()]).boss, null);
+});
+
+test('허락 창은 어디에 떠 있어도 보인다: 물음을 올려 둔 세션도, 모으는 세션도', () => {
+  const box1 = (id, title) => [meta({ id, title, folder: '/x/work/일기', turnAt: NOW - HOUR, waiting: 'permission', waitAt: NOW - 2 * MIN }), detail()], ask = { q: '어느 쪽?', at: NOW - 5 * MIN };
+  const v = chart([box1('lead', '전달자'), box1('boss', '모으는 이')], { asks: [{ id: 'j/1', app: '일기', text: '어느 쪽?', at: NOW - 5 * MIN, by: 'lead', session: 'lead' }], boss: { id: 'boss', name: '모으는 이' }, names: { lead: { app: '일기', name: '전달자', lead: true, ask } } });
+  assert.deepEqual(box(v, 'here').sort(), [['go', 'boss', '허락해 주세요.', false], ['go', 'lead', '허락해 주세요.', false], ['pick', 'j/1', '어느 쪽?', true]]);
+});
+
+const jobAsk = (id, text, more = {}) => ({ id, app: '일기', text, at: NOW - 5 * MIN, by: 'dev', session: 'lead', ...more });
+test('일감으로 물은 것: 고를 것과 까닭으로 나누고, 허락은 모으는 세션에, 손으로 할 것은 그 세션에 이어 준다', () => {
+  const say = { say: '1.2판을 심사에 내기', last: '단추 누르기' }, list = [jobAsk('j/1', '어느 쪽?\n- 왼쪽 (추천) | 빨라요\n- 오른쪽 | 예뻐요\n까닭이에요.'), jobAsk('j/2', '올릴까요?\n- 올리기 (추천) | 하루쯤 걸려요\n- 나중에 | 그대로예요', say), jobAsk('j/3', '로그인해 주실래요?', { hands: true, session: 'ops' })];
+  const people = [asks('dev', '개발', '제 대화에서도 물은 것?'), meta({ id: 'boss' })], v = chart(people, { asks: list, boss: { id: 'boss', name: '총괄' } });
+  assert.deepEqual(box(v, 'say', 'last', 'here', 'link'), [['pick', 'j/1', '어느 쪽?', '', '', true, 'claude://claude.ai/epitaxy/lead'], ['allow', 'j/2', '올릴까요?', say.say, say.last, true, 'claude://claude.ai/epitaxy/lead'], ['go', 'j/3', '로그인해 주실래요?', '', '', true, 'claude://claude.ai/epitaxy/ops']], '일감으로 물은 세션의 물음을 두 번 보이지 않는다');
+  assert.deepEqual([v.inbox[0].why, v.inbox[0].options.map((o) => o.label)], ['까닭이에요.', ['왼쪽', '오른쪽']]);
+  assert.deepEqual(box(chart(people, { asks: list.slice(1, 2) })), [['go', 'j/2', '올릴까요?']], '모으는 세션이 없으면 물은 쪽에 가서 허락한다');
+});
+
+test('문서의 물음과 직접 할 일도 같은 자리에 온다. 멈춘 일이 있는 프로젝트가 먼저고, 같은 프로젝트는 붙어 있다', () => {
+  const card = (id, app, more = {}) => ({ id, app, why: '까닭', options: [], answer: undefined, at: '', when: 0, ...more }), project = (name, mine = '') => ({ name, stage: '', now: '지금', mine });
+  const v = chart([meta({ id: 'lead', title: '일기', folder: '/x/work/일기' })], { asks: [jobAsk('j/1', '늦은 것?'), jobAsk('j/2', '이른 것?', { at: NOW - HOUR })], todo: [{ id: 'j/3', app: '일기', title: '써 보기', text: '두 폰에서', at: NOW - DAY, session: 'lead' }] },
+    { projects: [project('지도', '색 보기'), project('일기')], cards: [card('이름은?', '지도'), card('느낌은?', '모두', { answer: '밝게', when: NOW - MIN }), card('나라는?', '일기'), card('예전 것?', '지도', { answer: '네', when: NOW - DAY })] });
+  assert.deepEqual(box(v, 'team', 'stuck'), [['pick', 'j/2', '이른 것?', '일기', true], ['pick', 'j/1', '늦은 것?', '일기', true], ['pick', '나라는?', '나라는?', '일기', false], ['pick', '이름은?', '이름은?', '지도', false], ['pick', '느낌은?', '느낌은?', '모두', false], ['todo', 'mine/지도', '색 보기', '지도', false], ['todo', 'j/3', '써 보기', '일기', false]]);
+  assert.deepEqual(v.inbox.find((x) => x.id === '느낌은?').said, { text: '밝게', at: NOW - MIN, got: 0, allow: false, did: '', ok: true }); assert.deepEqual([v.inbox.find((x) => x.id === '나라는?').paper, v.inbox[0].paper], [true, false]); assert.deepEqual([v.inbox.at(-1).why, v.inbox.at(-1).link], ['두 폰에서', 'claude://claude.ai/epitaxy/lead']);
+});
+
+test('누른 답: 물은 뒤의 답만 보이고, 물음이 사라진 뒤에도 반 시간은 받았다고 보인다', () => {
+  const row = (id, q, more = {}) => ({ id, app: '일기', q, text: '왼쪽', at: NOW - 2 * MIN, got: null, ...more }), said = (rows, list = [jobAsk('j/1', '어느 쪽?')]) => chart([meta()], { asks: list, said: rows }).inbox.map((x) => [x.id, x.kind, x.said && [x.said.text, x.said.got, x.said.allow, x.said.did]]);
+  assert.deepEqual(said([row('j/1', '어느 쪽?')]), [['j/1', 'pick', ['왼쪽', 0, false, '']]]); assert.deepEqual(said([row('j/1', '앞의 물음?', { got: NOW - 40 * MIN })]), [['j/1', 'pick', null]]);
+  assert.deepEqual(said([row('j/1', '어느 쪽?', { at: NOW - HOUR, got: NOW - 50 * MIN })]), [['j/1', 'pick', null]], '답한 뒤에 다시 물은 것은 새 물음이다');
+  assert.deepEqual(said([row('j/1', '어느 쪽?', { got: NOW - MIN, kind: 'todo' })], []), [['j/1', 'todo', ['왼쪽', NOW - MIN, false, '']]]); assert.deepEqual(said([row('j/1', '어느 쪽?', { at: NOW - HOUR, got: NOW - 31 * MIN })], []), []);
+  assert.deepEqual(said([row('j/1', '올릴까요?', { allow: true, did: { at: NOW, text: '냈어요' } })], []), [['j/1', 'pick', ['왼쪽', 0, true, '냈어요']]]);
+  const mark = (did) => chart([meta()], { said: [row('j/1', '올릴까요?', { allow: true, did })] }).inbox[0].said.ok; assert.deepEqual([mark({ at: NOW, text: '냈어요' }), mark({ at: NOW, text: '못 냈어요', ok: false })], [true, false]);
+  assert.deepEqual(said([row('j/1', '가와 나 가운데 어느 쪽?')], [jobAsk('j/1', '`가`와 `나` 가운데 어느 쪽?')]), [['j/1', 'pick', ['왼쪽', 0, false, '']]], '물음의 코드 표시는 보이지 않고 견줄 때도 치지 않는다');
 });
 
 test('더한 것이 세션의 모습을 바꿀 수 있다', () => {

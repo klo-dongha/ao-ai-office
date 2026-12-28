@@ -24,10 +24,10 @@ async function open(t, more = {}) {
 
 test('페이지와 조직도를 준다', async (t) => {
   const { ask, see } = await open(t);
-  for (const [at, type] of [['/', 'text/html'], ['/app.js', 'text/javascript'], ['/dom.js', 'text/javascript'], ['/papers.js', 'text/javascript'], ['/plan.js', 'text/javascript'], ['/style.css', 'text/css']]) { const r = await ask(at); assert.equal(r.status, 200, at); assert.ok(r.headers['content-type'].startsWith(type)); }
+  for (const [at, type] of [['/', 'text/html'], ['/app.js', 'text/javascript'], ['/dom.js', 'text/javascript'], ['/papers.js', 'text/javascript'], ['/inbox.js', 'text/javascript'], ['/plan.js', 'text/javascript'], ['/style.css', 'text/css']]) { const r = await ask(at); assert.equal(r.status, 200, at); assert.ok(r.headers['content-type'].startsWith(type)); }
   const v = await see();
-  assert.deepEqual([v.has, v.open, v.projects.map((p) => [p.name, p.stage, p.people])], [{ me: false, docs: false }, 0, [['app', '', ['local_a']]]]);
-  assert.deepEqual([v.notice, v.asks, v.todo, v.people.map((p) => [p.team, p.name, p.state])], [[], [], [], [['app', 'local_a', 'rest']]]);
+  assert.deepEqual([v.has, v.projects.map((p) => [p.name, p.stage, p.people])], [{ me: false, docs: false }, [['app', '', ['local_a']]]]);
+  assert.deepEqual([v.notice, v.inbox, v.todo, v.people.map((p) => [p.team, p.name, p.state])], [[], [], [], [['app', 'local_a', 'rest']]]);
 });
 
 test('이 맥이 아닌 이름으로 온 요청, 정하지 않은 방법, 정해 두지 않은 파일은 거절한다', async (t) => {
@@ -87,19 +87,30 @@ async function withPapers(t) {
 
 test('설정에 적은 문서로 프로젝트, 나에 대해, 공통 문서를 보인다', async (t) => {
   const { ask, see } = await withPapers(t), v = await see(), of = async (at) => JSON.parse((await ask(at)).body);
-  assert.deepEqual([v.has, v.open, v.projects.map((p) => [p.name, p.stage, p.now, p.mine, p.people])], [{ me: true, docs: true }, 1, [['지도', '만드는 중', '그리는 중', '색 고르기', []], ['app', '', '', '', ['local_a']]]]);
-  assert.deepEqual(v.todo.map((x) => [x.team, x.title]), [['지도', '색 고르기']]);
+  assert.deepEqual([v.has, v.projects.map((p) => [p.name, p.stage, p.now, p.mine, p.people])], [{ me: true, docs: true }, [['지도', '만드는 중', '그리는 중', '색 고르기', []], ['app', '', '', '', ['local_a']]]]);
+  assert.deepEqual(v.inbox.map((x) => [x.kind, x.id, x.team, x.here]), [['pick', '할까요?', '지도', true], ['todo', 'mine/지도', '지도', false]], '답을 받을 곳을 정하지 않았으면 문서의 물음만 여기서 답한다');
   assert.deepEqual((await of('/api/me')).questions.map((q) => [q.id, q.options.length]), [['할까요?', 2]]); assert.deepEqual((await of('/api/docs')).map((d) => d.id), ['me.md']);
   assert.match((await of('/api/doc?id=me.md')).text, /바라는 것/); assert.equal((await ask('/api/doc?id=asks.md')).status, 404); assert.equal((await ask('/api/doc')).status, 404);
 });
 
 test('화면에서 고른 답과 고친 문서를 적는다. 그 사이에 바뀌었으면 409다', async (t) => {
   const { ask, send, see, read, put } = await withPapers(t);
-  assert.equal((await send('/api/answer', { id: '할까요?', text: '네' })).status, 200); assert.match(await read('asks.md'), /- 답: 네 \(\d+월 \d+일 \d\d:\d\d\)/); assert.equal((await see()).open, 0);
+  assert.equal((await send('/api/answer', { id: '할까요?', text: '네' })).status, 200); assert.match(await read('asks.md'), /- 답: 네 \(\d+월 \d+일 \d\d:\d\d\)/); assert.equal((await see()).inbox[0].said.text, '네');
   assert.equal((await send('/api/answer', { id: '없는 것?', text: '네' })).status, 404);
+  await put('asks.md', '# 물음\n\n## `링`의 색은?\n- 프로젝트: 지도\n'); const [x] = (await see()).inbox; assert.equal(x.id, '링의 색은?'); assert.equal((await send('/api/answer', { id: x.id, q: x.q, text: '금색' })).status, 200, '코드 표시를 떼고 보인 물음에도 답한다'); assert.match(await read('asks.md'), /## `링`의 색은\?\n- 프로젝트: 지도\n- 답: 금색/);
   const { at } = JSON.parse((await ask('/api/doc?id=me.md')).body);
   assert.equal((await send('/api/doc', { id: 'me.md', text: '# 새로 적은 나', at })).status, 200); assert.equal(await read('me.md'), '# 새로 적은 나\n');
   await put('me.md', '다른 세션'); assert.equal((await send('/api/doc', { id: 'me.md', text: 'x', at })).status, 409); assert.equal(await read('me.md'), '다른 세션');
+});
+
+test('답할 것에 누른 답은 받을 곳에 넘긴다. 그사이 바뀐 물음과 여기서 답할 수 없는 것은 넘기지 않는다', async (t) => {
+  const got = [], ask = (id, text, more = {}) => ({ id, app: '일기', text, at: NOW - 60_000, by: 'local_a', session: 'local_a', ...more }), asks = [ask('j/1', '`가`와 `나` 가운데 어느 쪽?\n- 가 (추천) | 빨라요\n- 나 | 예뻐요'), ask('j/2', '올릴까요?\n- 올리기 (추천) | 하루쯤 걸려요\n- 나중에 | 그대로예요', { say: '1.2판 올리기', last: '누르기' })];
+  const { world, send, see } = await open(t, { keepMs: 60_000, look: () => ({ asks, said: got, boss: { id: 'boss', name: '모으는 이' }, todo: [{ id: 'j/3', app: '일기', title: '써 보기', at: 1 }] }), answered: async (row) => { got.push({ ...row, at: Date.now(), got: null }); } });
+  world.sessions = [meta('local_a'), meta('b', { folder: '/x/map', turnAt: NOW, waiting: 'permission' })]; const inbox = async () => (await see()).inbox, row = ({ at: _, got: __, ...r }) => r;
+  assert.deepEqual((await inbox()).map((x) => [x.id, x.kind, x.said]), [['j/1', 'pick', null], ['j/2', 'allow', null], ['b', 'go', null], ['j/3', 'todo', null]]);
+  assert.equal((await send('/api/answer', { id: 'j/1', q: '가와 나 가운데 어느 쪽?', text: ' 나 ' })).status, 200); assert.deepEqual(row(got[0]), { id: 'j/1', q: '가와 나 가운데 어느 쪽?', app: '일기', kind: 'pick', text: '나' }); assert.equal((await inbox())[0].said.text, '나', '적은 뒤에는 새로 읽는다');
+  for (const [name, v, status] of [['앞의 물음', { id: 'j/1', q: '다른 물음?', text: '나' }, 409], ['없는 것', { id: 'j/9', q: '?', text: '나' }, 404], ['빈 답', { id: 'j/1', q: '가와 나 가운데 어느 쪽?', text: ' ' }, 409], ['창이 떠 있는 것', { id: 'b', q: '허락해 주세요.', text: '네' }, 409], ['허락', { id: 'j/2', q: '올릴까요?', text: '올리기' }, 409], ['글로 쓴 허락', { id: 'j/2', q: '올릴까요?', text: '네, 올려 주세요' }, 409]]) assert.equal((await send('/api/answer', v)).status, status, name);
+  assert.equal(got.length, 1); assert.equal((await send('/api/answer', { id: 'j/2', q: '올릴까요?', text: '나중에' })).status, 200); assert.equal((await send('/api/answer', { id: 'j/3', q: '써 보기', text: '했어요' })).status, 200); assert.deepEqual(got.slice(1).map((r) => [r.id, r.kind, r.text]), [['j/2', 'allow', '나중에'], ['j/3', 'todo', '했어요']]);
 });
 
 test('다른 사이트가 보낸 것, 글의 모양이 다른 것, 너무 큰 것은 적지 않는다', async (t) => {

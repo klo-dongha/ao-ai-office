@@ -16,11 +16,19 @@ export function tick() {
     if (t.textContent !== text) t.textContent = text;
   }
 }
-/** 속을 갈아 끼워도 고르고 있던 자리는 그대로 둔다 */
+/** 이 맥의 서버에 묻고 적는다. body가 있으면 적는 것이다 */
+export async function api(url, body) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(8000), ...(body && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) });
+  if (!r.ok) throw Object.assign(new Error(r.status), { status: r.status });
+  return r.json();
+}
+/** 그것이 무엇인지. 순서가 아니라 무엇에 대한 단추인지로 알아본다 */
+const markOf = (el) => JSON.stringify([el.tagName, el.name ?? '', el.getAttribute('href'), { ...el.dataset }, el.form?.dataset.k, el.tagName === 'SUMMARY' && el.parentNode.dataset.fold]);
+/** 속을 갈아 끼워도 고르고 있던 자리는 그대로 둔다. 그것이 사라졌으면 옆의 것으로 옮기지 않는다. 모르고 누르면 다른 물음에 답하게 된다 */
 export function fill(box, ...kids) {
-  const all = () => [...box.querySelectorAll('a, button, summary')], at = document.activeElement, i = all().indexOf(at);
+  const at = document.activeElement, inside = at !== document.body && box.contains(at), mark = inside && markOf(at);
   box.replaceChildren(...kids.flat(9).filter(Boolean));
-  if (i >= 0 && at !== document.activeElement) (box.contains(at) ? at : all()[i])?.focus({ preventScroll: true });
+  if (inside && at !== document.activeElement) (box.contains(at) ? at : [...box.querySelectorAll('a, button, summary, input')].find((el) => markOf(el) === mark))?.focus({ preventScroll: true });
 }
 const said = new Map();
 /** 이 자리에 그린 것이 바뀌었나 */

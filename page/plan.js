@@ -155,10 +155,10 @@ function desk(d, picked, kind) {
 function sign({ room: r, side, me, ...d }, picked) {
   if (me) return place(h('span', { class: 'sign' }, h('b', {}, '내 자리')), d);
   const count = (word, k, ...states) => { const n = r.who.filter((p) => states.includes(p.state)).length; return n > 0 && h('em', { class: k }, `${word} ${n}`); };
-  const now = side ? [] : [count('답할 것', 'ask', 'ask'), count('멈춤', 'stop', 'stop'), count('일하는 중', 'work', 'work', 'wait')].filter(Boolean), stage = r.shared && (side ? d.w > 60 : !now.length || d.w > 170) && h('em', {}, r.stage); // 좁으면 이름과 지금 모습만 적는다
+  const now = side ? [] : [r.asks > 0 && h('em', { class: 'ask' }, `답할 것 ${r.asks}`), count('멈춤', 'stop', 'stop'), count('일하는 중', 'work', 'work', 'wait')].filter(Boolean), stage = r.shared && (side ? d.w > 60 : !now.length || d.w > 170) && h('em', {}, r.stage); // 좁으면 이름과 지금 모습만 적는다
   return place(h('button', { type: 'button', class: side ? 'sign side' : 'sign', 'data-id': r.id, 'aria-pressed': String(r.id === picked) }, h('b', {}, r.name), stage, now), d);
 }
-/** rooms는 { id, name, stage, shared, who } */
+/** rooms는 { id, name, stage, shared, asks, who } */
 export function drawPlan(el, rooms, me, picked, room) {
   const own = rooms.filter((r) => !r.shared || !r.who.length), team = (r) => r.who.length > 4, s = arrange(Math.floor(el.clientWidth), { big: own.filter(team), few: own.filter((r) => !team(r)), shared: rooms.filter((r) => r.shared && r.who.length), me }, room);
   el.className = s.kind; el.style.height = `${s.h}px`;
