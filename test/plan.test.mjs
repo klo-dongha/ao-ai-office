@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { arrange } from '../page/plan.js';
+import { tally } from '../page/dom.js';
 
 const WIDTHS = [320, 345, 375, 390, 430, 479, 480, 529, 576, 640, 768, 859, 860, 960, 1040, 1200, 1420, 1900], EDGE = 6; // 바깥벽의 두께
 let id = 0;
@@ -82,4 +83,10 @@ test('넓은 창에서 아홉 명인 팀은 네 사람씩 두 줄로 앉고, 여
 test('혼자 맡은 것이 여섯이면 좁은 창에서도 내 자리까지 한 줄에 앉는다', () => {
   const s = arrange(512, office([12, 9, 9, 9, 9], [1, 1, 1, 1, 1, 1], [2, 5]));
   assert.equal(new Set(s.desks.filter((d) => d.own || d.me).map((d) => d.y)).size, 1);
+});
+
+test('맨 위의 숫자는 답할 것과 같은 수를 보인다. 묻고 쉬는 사람은 답을 기다리는 상태가 아니어서 사람을 세면 0이 된다', () => {
+  const people = ['work', 'wait', 'rest', 'rest', 'empty'].map((state) => ({ state }));
+  assert.deepEqual(tally(people, 7), [['work', '일하는 중', 2], ['ask', '답할 것', 7], ['rest', '쉬는 중', 2]]);
+  assert.deepEqual(tally([...people, { state: 'stop' }], 0)[2], ['stop', '멈춤', 1]);
 });

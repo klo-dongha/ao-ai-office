@@ -1,6 +1,9 @@
 // 화면이 함께 쓰는 작은 것들. 글은 모두 글자로만 넣어, 글 속의 태그가 살아나지 않는다
 export const $ = (s) => document.querySelector(s);
 export const WORD = { work: '일하는 중', wait: '명령 도는 중', ask: '답 기다림', stop: '멈춤', rest: '쉬는 중', empty: '빈자리' };
+export const KEY = { work: ['work', 'wait'], ask: ['ask'], stop: ['stop'], rest: ['rest'] }; // 맨 위에서 함께 세는 상태
+/** 맨 위에 적는 숫자: [상태, 말, 수]. 노란색만 사람이 아니라 물음을 센다. 물어 두고 쉬는 사람이 많아, 사람을 세면 답할 것이 있어도 0이 된다 */
+export const tally = (people, asks) => Object.entries(KEY).map(([s, same]) => s === 'ask' ? [s, '답할 것', asks] : [s, WORD[s], people.filter((p) => same.includes(p.state)).length]).filter(([s, , n]) => n || s !== 'stop');
 
 export function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);

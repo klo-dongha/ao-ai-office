@@ -1,10 +1,9 @@
 // 2초마다 지금 모습을 받아 바뀐 자리만 다시 그린다. 여기서는 보기만 한다. 답하는 것은 inbox.js, 문서를 고치는 것은 papers.js에 있다
-import { $, WORD, changed, fill, forget, h, tick, time } from './dom.js';
+import { $, KEY, WORD, changed, fill, forget, h, tally, tick, time } from './dom.js';
 import { holds, inbox, left, listen, mind, typing } from './inbox.js';
 import { draw, leave } from './papers.js';
 import { drawPlan } from './plan.js';
 
-const KEY = { work: ['work', 'wait'], ask: ['ask'], stop: ['stop'], rest: ['rest'] }; // 맨 위에서 함께 세는 상태
 const PAGES = { projects: '프로젝트', chart: '조직도', me: '나에 대해', docs: '공통 문서' };
 const plan = $('#plan'), board = $('#board'), chart = $('#chart'), side = $('#side'), about = $('#about'), notice = $('#notice');
 
@@ -103,9 +102,8 @@ function show() {
     people = new Map(view.teams.flatMap((t) => t.people.map((p) => [p.id, { ...p, full: t.people.length < 2 ? t.name || p.name : `${t.name} ${p.name}` }])));
     projects = new Map(view.projects.map((p) => [`project/${p.name}`, { ...p, id: `project/${p.name}` }]));
     if (!people.has(picked) && !projects.has(picked)) picked = null;
-    const count = Object.entries(KEY).map(([s, same]) => [s, [...people.values()].filter((p) => same.includes(p.state)).length]);
-    if (changed('key', count)) $('#key').replaceChildren(...count.filter(([s, n]) => n || s !== 'stop').map(([s, n]) => h('li', { class: s }, h('i', {}), WORD[s], ' ', h('b', {}, String(n)))));
-    const asks = left(view.inbox);
+    const asks = left(view.inbox), count = tally([...people.values()], asks);
+    if (changed('key', count)) $('#key').replaceChildren(...count.map(([s, word, n]) => h('li', { class: s }, h('i', {}), word, ' ', h('b', {}, String(n)))));
     if (changed('menu', [page, view.has, asks])) fill($('#menu'), Object.entries(PAGES).filter(([k]) => view.has[k] ?? true).map(([k, name]) => h('a', { href: `#${k}`, 'aria-current': k === page && 'page' }, name, k === 'projects' && asks ? h('span', { class: 'badge', 'aria-label': `답할 것 ${asks}` }, asks) : '')));
     if (!papers) { if (page === 'chart') drawChart(); else { drawOffice(); drawBoard(); } drawSide(); fit(); }
     document.title = `${asks ? `(${asks}) ` : ''}ao-ai office`;
