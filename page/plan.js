@@ -163,4 +163,5 @@ export function drawPlan(el, rooms, me, picked, room) {
   const own = rooms.filter((r) => !r.shared || !r.who.length), team = (r) => r.who.length > 4, s = arrange(Math.floor(el.clientWidth), { big: own.filter(team), few: own.filter((r) => !team(r)), shared: rooms.filter((r) => r.shared && r.who.length), me }, room);
   el.className = s.kind; el.style.height = `${s.h}px`;
   fill(el, floor(s), s.signs.map((d) => sign(d, picked)), s.desks.map((d) => desk(d, picked, s.kind)));
+  for (const b of [...el.querySelectorAll('.desk.two b')].filter((x) => x.scrollWidth > x.clientWidth)) { b.nextSibling.remove(); b.parentNode.classList.remove('two'); } // 이름이 한 줄에 안 들어가면 시각을 빼고 두 줄로 적는다. 지금 모습은 색이 말한다
 }
