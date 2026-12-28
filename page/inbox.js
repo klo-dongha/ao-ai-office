@@ -6,9 +6,9 @@ const LATE = 5 * 60_000; // 이만큼 지나도 받지 않은 답은 알린다
 const typed = new Map(), ticked = new Set(), sending = new Map(), known = new Map(), unfolded = new Set(localStorage.getItem('todo') === 'open' ? ['hands'] : []); // 쓰다 만 글, 허락하려고 고른 것, 보내는 답, 사라진 물음의 고를 것, 펼친 것
 let list = [], shown = [], boss = null, open, redo = null, copied = null, note = '', act = { draw() {}, refresh: async () => {} }; // list: 답할 것 모두, shown: 그 가운데 지금 보이는 것, open: 펼친 물음. 정하지 않았으면 맨 앞의 것, null이면 모두 접었다. redo: 답을 바꾸려고 다시 펼친 것
 
-const key = (x) => [x.id, x.q, x.say].filter(Boolean).join(' '), find = (k) => list.find((x) => key(x) === k), live = (x) => !x.said && !sending.has(key(x)), best = (x) => (x.options.find((o) => o.best) ?? x.options[0])?.label;
+const key = (x) => [x.id, x.q, x.say].filter(Boolean).join(' '), find = (k) => list.find((x) => key(x) === k), live = (x) => !x.said && !sending.has(key(x)), best = (x) => x.options.find((o) => o.best)?.label;
 const iga = (word) => `${word}${(word.charCodeAt(word.length - 1) - 0xac00) % 28 ? '이' : '가'}`, sentence = (x) => `${x.team}: ${x.say}`;
-const easy = () => shown.filter((x) => x.kind === 'pick' && x.options.length && live(x)), yes = () => shown.filter((x) => x.kind === 'allow' && live(x) && ticked.has(key(x)));
+const easy = () => shown.filter((x) => x.kind === 'pick' && best(x) && live(x)), yes = () => shown.filter((x) => x.kind === 'allow' && live(x) && ticked.has(key(x)));
 /** 답을 보냈는데 아직 아무도 받지 않았다 */
 const stale = (x) => !!x.said && !x.paper && !x.said.allow && !x.said.got && Date.now() - x.said.at > LATE;
 /** 아직 답하지 않은 것의 수. 직접 할 일은 따로 센다 */
