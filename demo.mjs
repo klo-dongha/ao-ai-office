@@ -57,5 +57,5 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ao-ai-office-demo-')), at = (
 fs.cpSync(path.join(import.meta.dirname, 'demo'), dir, { recursive: true });
 process.on('exit', () => fs.rmSync(dir, { recursive: true, force: true }));
 for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => process.exit());
-const papers = openPapers({ root: dir, projects: at('projects.md'), about: at('me.md'), questions: at('questions.md'), docs: [...group('모두가 함께 쓰는 것', 'projects.md', 'questions.md', 'me.md', 'lessons.md'), ...group('모두가 지키는 것', 'design.md')] });
+const papers = openPapers({ root: dir, projects: at('projects.md'), done: at('done.md'), about: at('me.md'), questions: at('questions.md'), docs: [...group('모두가 함께 쓰는 것', 'projects.md', 'questions.md', 'me.md', 'lessons.md'), ...group('모두가 지키는 것', 'design.md')] });
 console.log((await startServer({ reader, apps, look, answered, papers, root: '/work', port: Number(process.argv[2]) || 4749 })).url);

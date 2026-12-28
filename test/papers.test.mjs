@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { Clash, answerIn, openPapers, optionOf, questionsOf, tableOf } from '../papers.mjs';
+import { Clash, answerIn, donesOf, openPapers, optionOf, questionsOf, tableOf } from '../papers.mjs';
 
 const NOW = new Date(2026, 11, 26, 9, 5).getTime();
 const ASKS = `# 더 알아야 되는 것
@@ -93,4 +93,10 @@ test('git 저장소의 문서면 바뀐 기록을 보인다', async (t) => {
   assert.deepEqual((await papers.doc('me.md')).log, []);
   git('init', '-q'); git('add', 'me.md'); git('commit', '-qm', '처음 적음'); await fs.appendFile(at('me.md'), '\n- 더'); git('commit', '-qm', '하나 더함', '--', 'me.md');
   assert.deepEqual((await papers.doc('me.md')).log.map((x) => x.text), ['하나 더함', '처음 적음']); assert.deepEqual((await papers.doc('rules/a.md')).log, []);
+});
+
+test('끝낸 일은 프로젝트마다 적은 차례대로 읽고, 모양이 다른 줄은 지나친다', () => {
+  const text = '# 끝낸 일\n\n적는 법\n- 12-30 이것은 아니다\n\n## 날씨 앱\n\n- 12-28 위젯을 넣음\n- 2026-12-05 글자를 키움\n- 날짜가 없는 줄\n\n## 빈 앱\n\n## 지도 앱\n- 1-2 이름을 정함\n';
+  assert.deepEqual(donesOf(text), [{ name: '날씨 앱', items: [{ day: '12.28', text: '위젯을 넣음' }, { day: '12.5', text: '글자를 키움' }] }, { name: '지도 앱', items: [{ day: '1.2', text: '이름을 정함' }] }]);
+  assert.deepEqual(donesOf(''), []);
 });

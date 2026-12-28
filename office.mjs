@@ -107,7 +107,7 @@ export function inboxOf({ seats, todo, cards = [], more = {}, order = [], can = 
 }
 
 /** 조직도 한 장. 여럿이 있는 부서가 먼저고 그다음이 혼자 맡은 앱이다. 일하든 쉬든 자리는 바뀌지 않는다. details는 세션 → 읽은 것 */
-export function buildOffice({ details, more = {}, now, projects = [], cards = [], can, ...rest }) {
+export function buildOffice({ details, more = {}, now, projects = [], done = [], cards = [], can, ...rest }) {
   const names = more.names ?? {}, desks = Object.keys(names), apps = (rest.apps ?? []).map((a) => a.name), at = (list, x) => (list.includes(x) ? list.indexOf(x) : list.length);
   const seats = [
     ...[...details].map(([m, d]) => ({ m, desk: m.scheduled ? desks.length : at(desks, m.id), born: m.scheduled ? Infinity : m.createdAt ?? 0, who: personOf(m, d, { more: names[m.id], now, ...rest }) })),
@@ -124,5 +124,6 @@ export function buildOffice({ details, more = {}, now, projects = [], cards = []
     // 표에 적은 프로젝트가 먼저고, 적지 않은 것은 단계 없이 뒤에 온다. 세션이 없는 프로젝트도 있다
     projects: [...projects, ...sorted.filter((t) => !known.has(t.name)).sort((a, b) => at(apps, a.name) - at(apps, b.name)).map((t) => ({ name: label(t), stage: '', now: '', mine: '', people: t.people }))].map((p) => ({ ...p, people: (p.people ?? teams.get(p.name)?.people ?? []).map((x) => x.id), shared: shared.has(p.name), link: lastOf(p.name) })),
     todo,
+    done: done.filter((p) => !projects.length || known.has(p.name)).sort((a, b) => projects.findIndex((p) => p.name === a.name) - projects.findIndex((p) => p.name === b.name)).map((p) => ({ ...p, items: p.items.slice(0, 5) })),
   };
 }

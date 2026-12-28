@@ -239,3 +239,11 @@ test('프로젝트: 표의 차례와 단계대로, 표에 없는 것은 뒤에, 
   assert.deepEqual(buildOffice({ details, now: NOW }).projects.map((p) => [p.name, p.stage]).sort(), [['map', ''], ['none', '']]);
   assert.deepEqual(buildOffice({ details, now: NOW, apps: [{ name: '지도', folders: ['map'], shared: true }, { name: '글', shared: true }], projects: [row('글', '함께 하는 일')] }).projects.map((p) => [p.name, p.shared]), [['글', true], ['지도', true], ['none', false]], '함께 쓰는 프로젝트는 설정에서 정한다');
 });
+
+test('끝낸 일은 표의 차례대로 다섯 줄까지만 보이고, 표에 없는 프로젝트의 것은 보이지 않는다', () => {
+  const items = Array.from({ length: 7 }, (_, i) => ({ day: `12.${20 - i}`, text: `일 ${i}` })), done = [{ name: '지도 앱', items }, { name: '뺀 앱', items }, { name: '날씨 앱', items: items.slice(0, 1) }], seen = (o) => buildOffice({ details: new Map(), now: 0, ...o }).done;
+  const out = seen({ projects: [{ name: '날씨 앱' }, { name: '지도 앱' }], done });
+  assert.deepEqual(out.map((p) => [p.name, p.items.length]), [['날씨 앱', 1], ['지도 앱', 5]]); assert.equal(out[1].items[0].text, '일 0');
+  assert.deepEqual(seen({ done }).map((p) => p.name), ['지도 앱', '뺀 앱', '날씨 앱']); // 표를 쓰지 않으면 적힌 차례대로
+  assert.deepEqual(seen({}), []);
+});

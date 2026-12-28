@@ -133,6 +133,14 @@ header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 32px; }
 .tile .line { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .hand { color: var(--ask-ink); font-weight: 600; }
 
+/* 끝낸 일: 맨 아래. 프로젝트마다 짧은 줄 다섯 */
+#done { padding-top: 14px; border-top: 1px solid var(--edge); }
+#done > h2 { padding-top: 0; line-height: 19px; }
+#done ul { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px 24px; }
+#done h3 { margin-bottom: 3px; font-size: 14px; line-height: 19px; font-weight: 600; }
+#done ol li { display: grid; grid-template-columns: 38px minmax(0, 1fr); font-size: 12.5px; line-height: 20px; }
+#done ol span { color: var(--dim); font-variant-numeric: tabular-nums; }
+
 /* 조직도의 한 자리. 색이 차 있으면 일하거나 나를 기다리는 것이고, 비어 있으면 쉬는 것이다 */
 .seat, .me { border-radius: 6px; }
 .seat { position: relative; display: grid; grid-template: "name name" 18px "word time" 16px / 1fr auto; width: var(--w); height: var(--h); padding: 8px 10px; border: 1px solid var(--edge); background: var(--bg); font-size: 12px; line-height: 16px; }

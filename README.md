@@ -66,6 +66,7 @@ http://localhost:4748 이 열려요. 다른 포트는 `--port 5000`처럼 적어
   ],
   "hide": ["(시험)"],
   "projects": "shared/projects.md",
+  "done": "shared/done.md",
   "about": "shared/me.md",
   "questions": "shared/questions.md",
   "docs": [{ "group": "모두가 함께 쓰는 것", "path": "shared" }],
@@ -76,7 +77,7 @@ http://localhost:4748 이 열려요. 다른 포트는 `--port 5000`처럼 적어
 - `root`: 프로젝트 폴더를 모아 둔 곳. 그 바로 아래 폴더로 프로젝트를 나눠요.
 - `apps`: 프로젝트. 폴더(`folders`)로 정하고, 폴더로 모르면 제목에 든 말(`words`)로 정해요. 여러 프로젝트가 함께 쓰는 것이면 `shared`를 적어요. 사무실에서 따로 모여 앉아요.
 - `hide`: 제목에 이 말이 든 세션은 빼요.
-- `projects`, `about`, `questions`: 첫 화면의 표, 나에 대해 아는 것, 나에게 물을 것을 적은 문서.
+- `projects`, `done`, `about`, `questions`: 첫 화면의 표, 맨 아래에 나올 끝낸 일, 나에 대해 아는 것, 나에게 물을 것을 적은 문서. 끝낸 일은 `## 프로젝트` 아래에 `- 12-28 한 일`로 적고, 위의 다섯 줄만 나와요.
 - `docs`: '공통 문서'에 보일 문서. 폴더를 적으면 그 속의 마크다운이 모두 나와요. `title`로 이름을 바꿀 수 있어요.
 - `extra`: 더할 것이 있을 때만 적어요. 아래에 있어요.
 
@@ -104,6 +105,7 @@ http://localhost:4748 이 열려요. 다른 포트는 `--port 5000`처럼 적어
 - 일을 시작할 때 shared/questions.md에서 이 프로젝트의 '답:'을 찾아 따른다.
 - 급하지 않은 물음은 거기에 적는다. 물음은 한 문장, 고를 것은 둘에서 넷, 추천은 맨 앞에 둔다.
 - 단계나 지금이 바뀌면 shared/projects.md의 제 줄을 고친다.
+- 일을 끝내면 shared/done.md의 이 프로젝트 맨 위에 한 줄 더한다.
 ```
 
 ## 더하기

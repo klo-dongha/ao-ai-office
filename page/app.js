@@ -5,7 +5,7 @@ import { draw, leave } from './papers.js';
 import { drawPlan } from './plan.js';
 
 const PAGES = { projects: '프로젝트', chart: '조직도', me: '나에 대해', docs: '공통 문서' };
-const plan = $('#plan'), board = $('#board'), chart = $('#chart'), side = $('#side'), about = $('#about'), notice = $('#notice');
+const plan = $('#plan'), board = $('#board'), chart = $('#chart'), done = $('#done'), side = $('#side'), about = $('#about'), notice = $('#notice');
 
 let view = null, picked = null, people = new Map(), projects = new Map(), got = '', missed = 0, busy = false, timer = 0;
 const seats = new Map(), me = h('button', { type: 'button', class: 'me' });
@@ -32,6 +32,10 @@ function tile(p) {
 function drawOffice() {
   const rooms = [...projects.values()].map((p) => ({ ...p, asks: waits(p), who: p.people.map((id) => people.get(id)) })), me = { asks: left(view.inbox), todo: hands().length }, room = Math.floor(stacked() ? innerHeight * .8 : innerHeight * .65 - plan.getBoundingClientRect().top - scrollY); // 도면이 쓸 수 있는 높이
   if (changed('plan', [plan.clientWidth, room, picked, me, rooms.map((r) => [r.name, r.stage, r.shared, r.asks, r.who.map((x) => [x.id, x.name, x.lead, x.state, x.at])])])) drawPlan(plan, rooms, me, picked, room);
+}
+function drawDone() {
+  done.hidden = !view.done.length; if (!changed('done', view.done)) return;
+  fill(done, h('h2', {}, '끝낸 일'), h('ul', {}, view.done.map((p) => h('li', {}, h('h3', {}, p.name), h('ol', {}, p.items.map((x) => h('li', {}, h('span', {}, x.day), x.text)))))));
 }
 function drawBoard() {
   const list = [...projects.values()];
@@ -96,7 +100,7 @@ function drawSide(must = false) {
 let was = '';
 function show() {
   const { page, id } = route(), papers = page === 'me' || page === 'docs', lines = [missed > 1 && '연결이 끊겼어요. 다시 잇고 있어요.', ...(view?.notice ?? [])].filter(Boolean);
-  if (was !== page) { if (was) leave(); was = page; $('#floor').hidden = papers; $('#paper').hidden = !papers; plan.hidden = board.hidden = page !== 'projects'; chart.hidden = page !== 'chart'; scrollTo(0, 0); }
+  if (was !== page) { if (was) leave(); was = page; $('#floor').hidden = papers; $('#paper').hidden = !papers; plan.hidden = board.hidden = done.hidden = page !== 'projects'; chart.hidden = page !== 'chart'; scrollTo(0, 0); }
   if (changed('notice', lines)) notice.replaceChildren(...lines.map((t) => h('p', {}, t)));
   if (view) {
     people = new Map(view.teams.flatMap((t) => t.people.map((p) => [p.id, { ...p, full: t.people.length < 2 ? t.name || p.name : `${t.name} ${p.name}` }])));
@@ -105,7 +109,7 @@ function show() {
     const asks = left(view.inbox), count = tally([...people.values()], asks);
     if (changed('key', count)) $('#key').replaceChildren(...count.map(([s, word, n]) => h('li', { class: s }, h('i', {}), word, ' ', h('b', {}, String(n)))));
     if (changed('menu', [page, view.has, asks])) fill($('#menu'), Object.entries(PAGES).filter(([k]) => view.has[k] ?? true).map(([k, name]) => h('a', { href: `#${k}`, 'aria-current': k === page && 'page' }, name, k === 'projects' && asks ? h('span', { class: 'badge', 'aria-label': `답할 것 ${asks}` }, asks) : '')));
-    if (!papers) { if (page === 'chart') drawChart(); else { drawOffice(); drawBoard(); } drawSide(); fit(); }
+    if (!papers) { if (page === 'chart') drawChart(); else { drawOffice(); drawBoard(); drawDone(); } drawSide(); fit(); }
     document.title = `${asks ? `(${asks}) ` : ''}ao-ai office`;
   }
   if (papers) draw(page, id);

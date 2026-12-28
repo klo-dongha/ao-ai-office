@@ -23,7 +23,7 @@ export async function openConfig(file) {
   const at = (p) => (p ? path.resolve(path.dirname(path.resolve(file)), p) : ''), c = JSON.parse(await fs.readFile(file, 'utf8')), extra = c.extra ? await import(pathToFileURL(at(c.extra))) : {};
   return {
     apps: c.apps ?? [], hide: c.hide ?? [], root: at(c.root), look: extra.look ?? null, answered: extra.answered ?? null,
-    papers: openPapers({ root: at(c.root), projects: at(c.projects), about: at(c.about), questions: at(c.questions), docs: (c.docs ?? []).map((d) => ({ ...d, path: at(d.path) })), saved: extra.saved ?? null }),
+    papers: openPapers({ root: at(c.root), projects: at(c.projects), done: at(c.done), about: at(c.about), questions: at(c.questions), docs: (c.docs ?? []).map((d) => ({ ...d, path: at(d.path) })), saved: extra.saved ?? null }),
   };
 }
 
@@ -45,7 +45,7 @@ export async function startServer({ port = 4748, reader = createReader(), apps =
     else if (!app) notice.push('Claude 앱이 꺼져 있어요.');
     if (look) { try { more = (await look({ sessions, app, blind, now })) ?? {}; } catch (e) { console.error(e); notice.push('설정의 extra를 읽지 못해요.'); } }
     for (const m of pick(sessions, { hide, now })) details.set(m, await reader.detail(m.id));
-    return { notice: [...notice, ...(more.notice ?? [])], ...buildOffice({ details, more, apps, root, app, now, can: !!answered, projects: await papers.projects(), cards: await papers.cards() }), has: papers.has };
+    return { notice: [...notice, ...(more.notice ?? [])], ...buildOffice({ details, more, apps, root, app, now, can: !!answered, projects: await papers.projects(), done: await papers.done(), cards: await papers.cards() }), has: papers.has };
   }
   const read = async () => JSON.stringify(await see(), (_, x) => (typeof x === 'string' ? bare(x) : x));
   /** 답할 것에 누른 답. 문서의 물음은 그 문서에 적고, 나머지는 받을 곳에 넘긴다. 이 맥의 어느 프로그램이든 누른 것처럼 보낼 수 있어서, 허락은 여기서 받지 않고 하지 않겠다는 답만 받는다 */

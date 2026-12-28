@@ -1,4 +1,4 @@
-// 함께 쓰는 문서. 프로젝트 표, 나에 대한 것, 나에게 물을 것, 공통 문서를 마크다운 파일 그대로 읽고 쓴다.
+// 함께 쓰는 문서. 프로젝트 표, 끝낸 일, 나에 대한 것, 나에게 물을 것, 공통 문서를 마크다운 파일 그대로 읽고 쓴다.
 // 쓰는 것은 둘뿐이다: 이 문서의 물음에 고른 답과 화면에서 고친 문서. 설정에 적은 파일 말고는 건드리지 않는다
 import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
@@ -27,6 +27,11 @@ export function questionsOf(text, now = Date.now()) {
     return { id: title.trim(), app: of('프로젝트')[0] ?? '', why: of('왜')[0] ?? '', options: of('고르기').map(optionOf), answer: said[1], at: said[2] ?? '', when: whenOf(said[2] ?? '') };
   });
 }
+/** "## 프로젝트" 아래의 "- 12-28 한 일". 새것을 위에 적는다 */
+export const donesOf = (text) => String(text ?? '').split(/^## /m).slice(1).map((part) => {
+  const [name, ...lines] = part.split('\n');
+  return { name: name.trim(), items: lines.flatMap((l) => { const [, m, d, what] = /^- (?:\d{4}-)?(\d\d?)-(\d\d?) (.+)$/.exec(l.trimEnd()) ?? []; return what ? [{ day: `${+m}.${+d}`, text: what.trim() }] : []; }) };
+}).filter((p) => p.items.length);
 /** 그 물음에 답을 적은 글. 빈 답은 적어 둔 답을 지운다. 그 물음이 없으면 null */
 export function answerIn(text, id, answer, now) {
   const parts = text.split(/^(?=## )/m), i = parts.findIndex((p) => p.startsWith('## ') && p.slice(3).split('\n')[0].trim() === id);
@@ -41,7 +46,7 @@ const git = (file, ...args) => new Promise((ok) => execFile('git', ['-C', path.d
 export class Clash extends Error {}
 
 /** saved는 화면에서 쓴 뒤에 부른다: saved({ file, what }) */
-export function openPapers({ root = '', projects = '', about = '', questions = '', docs = [], saved = null } = {}) {
+export function openPapers({ root = '', projects = '', done = '', about = '', questions = '', docs = [], saved = null } = {}) {
   const read = (f) => (f ? fs.readFile(f, 'utf8').catch(() => '') : ''), at = async (f) => Math.floor((await fs.stat(f)).mtimeMs);
   let queue = Promise.resolve(); // 한 번에 하나씩 쓴다
   const inTurn = (f) => { const next = queue.then(f, f); queue = next.catch(() => {}); return next; };
@@ -58,6 +63,7 @@ export function openPapers({ root = '', projects = '', about = '', questions = '
   return {
     has: { me: !!(about || questions), docs: docs.length > 0 },
     projects: async () => tableOf(await read(projects)).map((r) => ({ name: r['프로젝트'] ?? '', stage: r['단계'] ?? '', now: r['지금'] ?? '', mine: r['직접 할 일'] ?? '' })).filter((r) => r.name),
+    done: async () => donesOf(await read(done)),
     cards: async () => questionsOf(await read(questions)),
     me: async () => ({ about: await read(about), file: (await files()).find((d) => d.file === about)?.id ?? '', questions: questionsOf(await read(questions)) }),
     answer: (id, text, now = Date.now()) => inTurn(async () => { const next = answerIn(await read(questions), id, text, now); if (next === null) return false; await write(questions, next, `${id} ${text.trim() || '답을 지움'}`); return true; }),

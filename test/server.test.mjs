@@ -65,13 +65,13 @@ test('잠깐 사이에 여러 번 물어도 한 번만 읽는다', async (t) => 
 
 test('설정 파일로 부서를 정하고, 빼고, 더한다. 더하는 쪽이 깨져도 나머지는 보인다', async (t) => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ao-ai-office-')); t.after(() => fs.rm(dir, { recursive: true, force: true }));
-  await fs.writeFile(path.join(dir, 'config.json'), JSON.stringify({ root: '..', apps: [{ name: '일기', folders: ['diary'] }], hide: ['버릴 것'], extra: 'more.mjs' }));
+  await fs.writeFile(path.join(dir, 'config.json'), JSON.stringify({ root: '..', apps: [{ name: '일기', folders: ['diary'] }], hide: ['버릴 것'], extra: 'more.mjs', done: 'done.md' })); await fs.writeFile(path.join(dir, 'done.md'), '# 끝낸 일\n\n## 일기\n- 12-28 첫 화면을 그림\n');
   await fs.writeFile(path.join(dir, 'more.mjs'), "export const look = ({ sessions }) => { if (sessions.length > 1) throw new Error('깨짐'); return { names: { local_a: { app: '일기', name: '개발' } }, todo: [{ id: '1', app: '일기', title: '써 보기', at: 1 }], notice: ['알릴 것'] }; };");
   const config = await openConfig(path.join(dir, 'config.json'));
   assert.equal(config.root, path.dirname(dir));
   t.mock.method(console, 'error', () => {});
   const { world, see } = await open(t, config); let v = await see();
-  assert.deepEqual([v.notice, v.people.map((p) => [p.team, p.name, p.line]), v.todo.map((x) => [x.team, x.title])], [['알릴 것'], [['일기', '개발', '아직 적어 둔 일이 없어요.']], [['일기', '써 보기']]]);
+  assert.deepEqual([v.notice, v.people.map((p) => [p.team, p.name, p.line]), v.todo.map((x) => [x.team, x.title])], [['알릴 것'], [['일기', '개발', '아직 적어 둔 일이 없어요.']], [['일기', '써 보기']]]); assert.deepEqual(v.done, [{ name: '일기', items: [{ day: '12.28', text: '첫 화면을 그림' }] }]);
   world.sessions = [meta('local_a'), meta('b'), meta('c', { title: '버릴 것' })]; v = await see();
   assert.deepEqual([v.notice, v.people.map((p) => p.id)], [['설정의 extra를 읽지 못해요.'], ['b', 'local_a']]);
 });
