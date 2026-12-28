@@ -54,3 +54,32 @@ test('좁은 창에서 팀이 여럿이면 남는 높이에 들어가게 책상�
   const data = office([13, 8, 10, 6, 7], [1, 1, 1, 1, 1, 1], [3, 3]), high = arrange(529, data, 380).h;
   assert.ok(high <= 380, `${high}`); assert.ok(arrange(529, data, 700).h > high); assert.ok(arrange(529, data, 100).h > high, '어차피 넘치면 읽기 좋은 크기로');
 });
+
+test('팀이 여럿이면 바닥의 너비와 책상의 자리가 어느 팀이나 같아 위아래와 양옆의 줄이 맞는다', () => {
+  const bad = [];
+  for (const [teams, few, shared] of [[[12, 9, 9, 9, 9, 9], 5, [2, 5]], [[12, 9, 9, 9], 6, [2, 5]], [[12, 9, 9, 9, 9], 5, [2, 5]], [[13, 8, 10, 6, 7], 6, [3, 3]], [[9, 9], 3, [1]], [[9, 9, 9], 0, []]]) for (const W of WIDTHS) for (const high of [0, 420]) {
+    const data = office(teams, Array(few).fill(1), shared), s = arrange(W, data, high), say = (what) => bad.push(`팀 ${teams}, 너비 ${W}: ${what}`);
+    const seats = (r) => s.desks.filter((d) => d.room === r), cells = data.big.map((r) => { const desks = seats(r); return { desks, rug: s.rugs.find((g) => hit(g, desks[0])), sign: s.signs.find((d) => d.room === r) }; }), [first] = cells;
+    const left = Math.min(...s.rugs.map((g) => g.x)), right = Math.max(...s.rugs.map((g) => g.x + g.w)), [x0, x1 = W] = [...new Set(cells.map((c) => c.rug.x))].sort((m, n) => m - n), column = (d) => (d.x - x0) % (x1 - x0), columns = new Set(cells.flatMap((c) => c.desks.map(column))); // 옆 바닥까지의 거리로 나누면 어느 바닥에서나 같은 자리다
+    if (cells.some((c) => c.rug.w !== first.rug.w)) say('바닥의 너비가 다름');
+    if (cells.some((c) => cells.some((o) => o.rug.y === c.rug.y && o.rug.h !== c.rug.h))) say('한 줄에 선 바닥의 높이가 다름');
+    if (cells.some((c) => c.sign.x - c.rug.x !== first.sign.x - first.rug.x)) say('이름표의 자리가 다름');
+    if (cells.some((c) => c.desks.some((d, i) => d.x - c.rug.x !== first.desks[i].x - first.rug.x || d.w !== first.desks[i].w))) say('책상의 자리가 다름');
+    if (Math.abs(left - (W - right)) > 1) say(`좌우가 다름 ${left}, ${W - right}`);
+    if (data.shared.some((r) => seats(r).some((d) => !columns.has(column(d))))) say('함께 쓰는 세션이 팀의 줄에 맞지 않음');
+    const bench = s.desks.filter((d) => d.own), mine = s.desks.find((d) => d.me);
+    if (bench.length && Math.min(...bench.map((d) => d.x)) !== left || Math.abs(mine.x + mine.w - right) > 1) say('창가 자리의 양 끝이 바닥과 다름');
+  }
+  assert.deepEqual(bad.slice(0, 12), []);
+});
+
+test('넓은 창에서 아홉 명인 팀은 네 사람씩 두 줄로 앉고, 여섯 팀이면 셋씩 두 줄이다', () => {
+  const data = office([12, 9, 9, 9, 9, 9], [1, 1, 1, 1, 1], [2, 5]), s = arrange(1020, data), seats = s.desks.filter((d) => d.room === data.big[1]).slice(1);
+  assert.deepEqual([...new Set(seats.map((d) => d.y))].map((y) => seats.filter((d) => d.y === y).length), [4, 4]);
+  assert.equal(new Set(s.rugs.slice(0, 6).map((r) => r.y)).size, 2); assert.equal(new Set(s.rugs.slice(0, 6).map((r) => r.x)).size, 3);
+});
+
+test('혼자 맡은 것이 여섯이면 좁은 창에서도 내 자리까지 한 줄에 앉는다', () => {
+  const s = arrange(512, office([12, 9, 9, 9, 9], [1, 1, 1, 1, 1, 1], [2, 5]));
+  assert.equal(new Set(s.desks.filter((d) => d.own || d.me).map((d) => d.y)).size, 1);
+});

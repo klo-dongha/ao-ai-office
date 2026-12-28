@@ -1,35 +1,38 @@
 // 사무실을 위에서 내려다본 도면. 벽 없이 프로젝트마다 책상을 모아 둔다. 자리를 셈하는 arrange는 화면을 만지지 않아 따로 시험한다
 import { WORD, fill, h, time } from './dom.js';
 
-const WALL = 3, WIDE = 860; // 바깥벽 두께의 반, 넓은 창이 시작되는 너비
+const WALL = 3, EDGE = 6, WIDE = 860; // 바깥벽 두께의 반, 벽 안쪽이 시작되는 자리, 넓은 창이 시작되는 너비
 const ROOMY = { dw: 70, dh: 42, gap: 3, aisle: 4, chair: 12, sign: 23, lead: 54, me: 118, least: 84 }; // 팀이 하나일 때
 const SNUG = { dw: 66, dh: 38, gap: 3, aisle: 4, chair: 10, sign: 20, lead: 52, me: 84, least: 78 };
-const CROWD = { dh: 38, gap: 3, aisle: 4, chair: 10, sign: 24, lead: 50, pad: 10, row: 38, label: 78, seat: 75, least: 84, foot: 9, edge: 7, apart: 4 }; // 팀이 여럿일 때
-const TINY = { gap: 2, aisle: 2, chair: 7, sign: 18, lead: 41, pad: 7, row: 30, label: 62, seat: 54, least: 66, foot: 3, edge: 5, apart: 3 };
-const sum = (list, f) => list.reduce((a, x) => a + f(x), 0), most = (list, f) => Math.max(0, ...list.map(f));
-const lit = (r) => r.who.some((p) => p.state === 'work' || p.state === 'wait');
+const CROWD = { dh: 38, row: 38, gap: 3, aisle: 4, chair: 10, sign: 20, lead: 50, pad: 10, foot: 5, gut: 8, rug: 232, least: 84, small: 52, large: 120 }; // 팀이 여럿일 때. small과 large는 책상의 너비, gut은 바닥 사이, row는 함께 쓰는 세션과 창가의 책상 높이
+const TINY = { row: 30, gap: 2, aisle: 2, chair: 7, sign: 17, lead: 43, pad: 6, foot: 2, gut: 5, rug: 220, least: 58, small: 38, large: 64 }; // 이름 세 글자가 들어가는 가장 좁은 책상은 38이다
+const sum = (list, f) => list.reduce((a, x) => a + f(x), 0), most = (list, f) => Math.max(0, ...list.map(f)), times = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+const lit = (r) => r.who.some((p) => p.state === 'work' || p.state === 'wait'), led = (who) => (who[0]?.lead ? 1 : 0);
 const put = (s, block, x, y, room) => { for (const d of block.desks) s.desks.push({ ...d, x: d.x + x, y: d.y + y, room }); };
 const rug = (s, r, x, y, w, h) => s.rugs.push({ x, y, w, h, on: lit(r) });
 
-/** 맞붙은 책상: 이끄는 사람이 머리에 앉고 나머지는 두 줄로 마주 본다 */
-function island(seats, S, room) {
-  const lead = seats[0]?.lead ? seats[0] : null, others = lead ? seats.slice(1) : seats, dx = lead ? S.chair + S.lead + S.gap : 0, step = S.dw + S.gap, desks = [];
-  const cols = Math.max(1, Math.min(Math.ceil(others.length / 2), Math.floor((room - dx + S.gap) / step))), rows = Math.ceil(others.length / cols);
-  let y = 0;
+/** 맞붙은 책상: 이끄는 사람이 머리에 앉고 나머지는 두 줄로 마주 본다. slots는 한 줄에 놓는 책상의 자리다 */
+function island(who, S, slots) {
+  const others = who.slice(led(who)), rows = Math.ceil(others.length / slots.length), desks = []; let y = 0;
   for (let r = 0; r < rows; r++) {
     const up = r % 2 === 0 && r + 1 < rows; // 윗줄은 의자가 위에, 아랫줄은 아래에 있다
-    if (up) y += S.chair;
-    others.slice(r * cols, (r + 1) * cols).forEach((p, i) => desks.push({ p, x: dx + i * step, y, w: S.dw, h: S.dh, face: up ? 'up' : 'down' }));
+    if (up || !r) y += S.chair; // 한 줄뿐이어도 옆 팀의 첫 줄과 높이를 맞춘다
+    others.slice(r * slots.length, (r + 1) * slots.length).forEach((p, i) => desks.push({ p, ...slots[i], y, h: S.dh, face: up ? 'up' : 'down' }));
     y += S.dh + (up ? S.gap : S.chair + (r + 1 < rows ? S.aisle : 0));
   }
-  if (lead) desks.unshift({ p: lead, x: S.chair, y: rows > 1 ? S.chair : 0, w: S.lead, h: rows > 1 ? S.dh * 2 + S.gap : S.dh, face: 'left' });
-  return { desks, w: dx + cols * step - S.gap, h: Math.max(y, S.dh) };
+  if (led(who)) desks.unshift({ p: who[0], x: S.chair + (S.inset ?? 0), y: S.chair, w: S.lead, h: rows > 1 ? S.dh * 2 + S.gap : S.dh, face: 'left' });
+  return { desks, w: slots.at(-1).x + slots.at(-1).w, h: Math.max(y, S.dh + S.chair) };
 }
-/** 창가: 혼자 맡은 프로젝트가 한 자리씩 앉는다. 이름이 들어가지 않으면 줄을 늘린다 */
-function bench(s, seats, x, y, w, S, high = S.dh) {
-  const per = Math.ceil(seats.length / Math.ceil(seats.length / Math.max(1, Math.floor((w + S.gap) / (S.least + S.gap))))) || 1, dw = Math.min(180, (w - (per - 1) * S.gap) / per), step = high + S.chair + 4;
-  seats.forEach((d, i) => s.desks.push({ ...d, x: d.me ? x + w - dw : x + (i % per) * (dw + S.gap), y: y + Math.floor(i / per) * step + S.chair, w: dw, h: high, face: 'up' }));
-  return Math.ceil(seats.length / per) * step;
+/** 팀이 하나일 때 한 줄에 놓는 책상의 자리 */
+function row(who, S, room) {
+  const dx = led(who) && S.chair + S.lead + S.gap, step = S.dw + S.gap;
+  return times(Math.max(1, Math.min(Math.ceil((who.length - led(who)) / 2), Math.floor((room - dx + S.gap) / step))), (i) => ({ x: dx + i * step, w: S.dw }));
+}
+/** 창가: 혼자 맡은 프로젝트가 한 자리씩 앉는다. 위의 바닥마다 같은 수로 나눠 양 끝이 바닥과 맞는다. 이름이 들어가지 않으면 줄을 늘린다 */
+function bench(s, seats, y, S, { x, w, per = 1 }) {
+  const high = S.row ?? S.dh, unit = w + S.gap, k = Math.min(Math.max(1, Math.floor(unit / (S.least + S.gap))), Math.max(1, Math.ceil(seats.length / per), Math.ceil(unit / (180 + S.gap)))), n = k * per, rows = Math.ceil(seats.length / n), edge = (i) => Math.round((i * unit) / k);
+  seats.forEach((d, i) => { const at = d.me ? rows * n - 1 : i, j = at % k; s.desks.push({ ...d, x: x(Math.floor((at % n) / k)) + edge(j), y: y + Math.floor(at / n) * (high + S.chair + 4) + S.chair, w: edge(j + 1) - edge(j) - S.gap, h: high, face: 'up' }); });
+  return rows * (high + S.chair + 4);
 }
 /** 고르게 나눈 줄: 저마다 너비에 들어가는 가장 적은 줄 수 */
 function split(list, W, need, least = 1) {
@@ -58,14 +61,14 @@ function mine(s, me, x, y, w, h, S) {
 function one(W, { big: [team], few, shared, me }) {
   const wide = W >= WIDE, S = wide ? ROOMY : W < 480 ? { ...SNUG, dw: 62 } : SNUG, s = scene(W, wide ? 'wide' : ''), X = WALL, R = W - WALL, unit = S.sign + S.dh + S.chair, size = (g) => g.who.length * (S.dw + S.gap) - S.gap; let y = WALL;
   if (wide) {
-    const block = island(team.who, S, 9999), fw = block.w + 28, ow = most(shared, size), top = Math.max(S.sign + block.h + 12, unit * shared.length + 8 * (shared.length - 1)), x = X + 10 + fw + 24;
+    const block = island(team.who, S, row(team.who, S, 9999)), fw = block.w + 28, ow = most(shared, size), top = Math.max(S.sign + block.h + 12, unit * shared.length + 8 * (shared.length - 1)), x = X + 10 + fw + 24;
     if (fw + ow + 60 + S.me > R - X) return null;
     rug(s, team, X + 10, y + 10, fw, top); s.signs.push({ x: X + 23, y: y + 15, w: fw - 28, room: team }); put(s, block, X + 22, y + 11 + S.sign, team);
     s.lines.push({ x: x - 11, y: y + 10, h: top }); shared.forEach((g, i) => group(s, g, x + 12, y + 14 + i * (unit + 8), S, ow));
     mine(s, me, x + 28 + ow, y + 6, R - x - 36 - ow, top, S);
-    y += top + 22; y += bench(s, alone(few), X + 14, y, R - X - 28, S) + 4;
+    y += top + 22; y += bench(s, alone(few), y, S, { x: () => X + 14, w: R - X - 28 }) + 4;
   } else {
-    const block = island(team.who, S, R - X - 26), high = S.sign + block.h + 6, mw = S.me + 16, cw = R - X - mw, beside = W >= 480 && sum(shared, size) * 0.88 + 18 * (shared.length - 1) + 28 <= cw, tall = beside ? unit + 4 : unit * shared.length + 8 * (shared.length - 1) + 4;
+    const block = island(team.who, S, row(team.who, S, R - X - 26)), high = S.sign + block.h + 6, mw = S.me + 16, cw = R - X - mw, beside = W >= 480 && sum(shared, size) * 0.88 + 18 * (shared.length - 1) + 28 <= cw, tall = beside ? unit + 4 : unit * shared.length + 8 * (shared.length - 1) + 4;
     if (!beside && most(shared, (g) => g.who.length) * (52 + S.gap) > cw - 26) return null;
     rug(s, team, X + 7, y + 7, R - X - 14, high); s.signs.push({ x: X + 15, y: y + 11, w: R - X - 32, room: team }); put(s, block, X + (R - X - block.w) / 2 - 2, y + 8 + S.sign, team); y += high + 15;
     const seats = alone(few), w = R - X - 24, rows = split(seats, w + S.gap, () => S.least + S.gap, 2), dw = Math.min(160, (w - (most(rows, (l) => l.length) - 1) * S.gap) / Math.max(1, most(rows, (l) => l.length)));
@@ -78,53 +81,56 @@ function one(W, { big: [team], few, shared, me }) {
   s.h = y + WALL; return s;
 }
 
-/** 이름표를 왼쪽에 단 묶음들: 함께 쓰는 세션. 사람이 많으면 줄을 바꾼다 */
-const rowsOf = (groups, w, S) => groups.map((g) => { const per = Math.max(1, Math.floor((w - 17 - S.label + S.gap) / (S.seat + S.gap))); return { g, per: Math.min(per, most(groups, (x) => x.who.length)), rows: Math.ceil(g.who.length / per) }; });
-const spare = (list, S) => sum(list, (l) => l.rows * (S.chair + 2) - 2 + S.edge + S.apart) - S.apart; // 책상을 뺀 높이
-const lowest = (groups, w, S) => { const l = rowsOf(groups, w, S); return spare(l, S) + sum(l, (x) => x.rows) * (S.row - 2) + 8; };
-function shelf(s, groups, x, y, w, h, S) {
-  const list = rowsOf(groups, w, S), rows = sum(list, (l) => l.rows), dh = Math.min(S.row + 4, Math.floor((h - 8 - spare(list, S)) / rows)); let at = y + (h - spare(list, S) - dh * rows) / 2;
-  for (const { g, per, rows } of list) {
-    const high = rows * (dh + S.chair + 2) - 2 + S.edge, dw = Math.min(150, (w - 17 - S.label - (per - 1) * S.gap) / per);
-    rug(s, g, x + 6, at, w - 12, high); s.signs.push({ x: x + 12, y: at + 3, w: S.label - 6, room: g, side: true });
-    g.who.forEach((p, i) => s.desks.push({ p, room: g, x: x + 6 + S.label + (i % per) * (dw + S.gap), y: at + 2 + Math.floor(i / per) * (dh + S.chair + 2), w: dw, h: dh, face: 'down' })); at += high + S.apart;
+/** 팀이 여럿일 때의 칸. 바닥의 너비와 책상의 자리가 어느 팀이나 같아 위아래와 양옆의 줄이 맞는다. need는 한 줄에 놓고 싶은 책상의 수 */
+function grid(W, S, per, need) {
+  const room = W - EDGE * 2 - S.gut, w = Math.floor(room / per) - S.gut, unit = w + S.gut, left = EDGE + S.gut + Math.floor((room - per * unit) / 2), free = w - S.pad * 2 - S.chair - S.lead;
+  const cols = Math.max(1, Math.min(need, Math.floor(free / (S.small + S.gap)))), dw = Math.min(S.large, Math.floor(free / cols) - S.gap), over = free - cols * (dw + S.gap), lead = S.lead + Math.min(over, Math.max(cols, dw - S.lead)), inset = S.pad + Math.floor((over - lead + S.lead) / 2); // 남는 너비는 이끄는 사람의 책상에, 그래도 남으면 양옆에
+  /** 바닥 n개에 걸친 책상의 자리. 이끄는 사람의 자리도 한 칸이다 */
+  const slots = (n) => times(n * (cols + 1), (i) => { const k = i % (cols + 1), x = Math.floor(i / (cols + 1)) * unit + inset + S.chair; return k ? { x: x + lead + S.gap + (k - 1) * (dw + S.gap), w: dw } : { x, w: lead }; });
+  return { w, unit, per, slots, x: (i) => left + i * unit, S: { ...S, lead, inset } };
+}
+/** 함께 쓰는 세션: 바닥 n개의 너비에 나란히 놓고, 넘치면 줄을 바꾼다. 남는 바닥은 사람이 많은 쪽이 쓴다. 이름표가 이끄는 사람의 자리에 선다 */
+function shelves(groups, n, { slots, S }) {
+  return times(Math.ceil(groups.length / n), (i) => groups.slice(i * n, (i + 1) * n)).map((l) => {
+    const more = [...l].sort((a, b) => b.who.length - a.who.length).slice(0, n % l.length), list = l.map((g) => { const span = Math.floor(n / l.length) + (more.includes(g) ? 1 : 0); return { g, span, slots: slots(span).slice(1) }; }), rows = most(list, (x) => Math.ceil(x.g.who.length / x.slots.length)), desks = rows * (S.row + S.chair + 2) - 2;
+    return { list, desks, h: desks + 3 + S.foot };
+  });
+}
+function shelf(s, rows, first, y, h, { x, unit, S }) {
+  const more = (h - sum(rows, (r) => r.h + S.gut) + S.gut) / rows.length;
+  for (const { list, desks, h: low } of rows) {
+    const high = low + more, top = y + 3 + Math.floor(more / 2); let i = first;
+    for (const { g, span, slots } of list) {
+      rug(s, g, x(i), y, span * unit - S.gut, high); s.signs.push({ x: x(i) + S.inset, y: top + (S.row - 28) / 2, w: slots[0].x - S.inset - 4, room: g, side: true });
+      g.who.forEach((p, k) => { const d = slots[k % slots.length]; s.desks.push({ p, room: g, x: x(i) + d.x, y: top + Math.floor(k / slots.length) * (S.row + S.chair + 2), w: d.w, h: S.row, face: 'down' }); }); i += span;
+    }
+    y += high + S.gut;
   }
 }
-/** 팀 하나의 바닥과 책상 */
-function cell(s, r, x, y, w, h, S, middle) {
-  const block = island(r.who, S, w - S.pad * 2), left = middle ? (w - block.w) / 2 : S.pad;
-  rug(s, r, x + 4, y + 4, w - 8, h - 8); s.signs.push({ x: x + Math.min(left, S.pad + 8) + 1, y: y + (middle ? 4 : 3) + 1, w: w - S.pad * 2 - 2, room: r }); put(s, block, x + left, y + S.sign + (block.desks.some((d) => d.face === 'up') ? 0 : S.chair), r);
-}
-const tall = (r, S, w) => { const b = island(r.who, S, w - S.pad * 2); return S.sign + b.h + (b.desks.some((d) => d.face === 'up') ? 0 : S.chair) + S.foot; };
-/** 팀이 여럿일 때: 바둑판처럼 놓는다. 넓은 창에서는 줄 수가 가장 적은 것 가운데 가장 큰 책상으로 */
-function abreast(W, { big, few, shared, me }) {
-  const cells = [...big, ...(shared.length ? [{ common: true, who: [] }] : [])], s = scene(W, 'wide tight'), X = WALL, R = W - WALL, need = (S) => (r) => (r.common ? 17 + S.label + Math.min(4, most(shared, (g) => g.who.length)) * (S.seat + S.gap) : Math.min(R - X, island(r.who, S, R - X - S.pad * 2).w + S.pad * 2));
-  const tries = Array.from({ length: 17 }, (_, i) => { const S = { ...CROWD, dw: 56 - i }; return { S, lines: split(cells, R - X, need(S)) }; }), { S, lines } = tries.find((t) => t.lines.length === Math.min(...tries.map((x) => x.lines.length))); let y = WALL;
-  for (const l of lines) {
-    const more = (R - X - sum(l, need(S))) / l.length, wide = (r) => need(S)(r) + more, h = most(l, (r) => (r.common ? lowest(shared, wide(r), S) : tall(r, S, wide(r)))); let at = X;
-    for (const r of l) { if (r.common) shelf(s, shared, at, y, wide(r), h, S); else cell(s, r, at, y, wide(r), h, S, true); at += wide(r); }
-    y += h + 2;
+/** 한 줄에 팀 per개. 마지막 줄에 빈칸이 있으면 함께 쓰는 세션이 거기 들어간다 */
+function lay(W, { big, few, shared, me }, size, per) {
+  const s = scene(W, W >= WIDE ? 'wide tight' : 'tight'), G = grid(W, size, per, Math.max(1, big.length ? most(big, (r) => Math.ceil((r.who.length - led(r.who)) / 2)) : most(shared, (g) => g.who.length))), { S, slots, x, w } = G; let y = EDGE + S.gut;
+  const lines = Math.ceil(big.length / per), free = lines * per - big.length, rows = shelves(shared, free || per, G), low = sum(rows, (r) => r.h + S.gut) - S.gut;
+  for (let i = 0; i < lines; i++) {
+    const l = big.slice(i * per, (i + 1) * per).map((r) => ({ r, block: island(r.who, S, slots(1).slice(led(r.who))) })), beside = free > 0 && rows.length > 0 && i === lines - 1, high = Math.max(S.sign + most(l, (c) => c.block.h) + S.foot, beside ? low : 0);
+    l.forEach(({ r, block }, j) => { rug(s, r, x(j), y, w, high); s.signs.push({ x: x(j) + S.inset, y: y + 3, w: w - S.inset - S.pad, room: r }); put(s, block, x(j), y + S.sign, r); });
+    if (beside) shelf(s, rows, l.length, y, high, G); y += high + S.gut;
   }
-  y += 2; y += bench(s, [...alone(few), { me }], X + 14, y, R - X - 28, S) + 5;
-  s.h = y + WALL; return s;
+  if (!free && rows.length) { shelf(s, rows, 0, y, low, G); y += low + S.gut; }
+  s.h = y + bench(s, [...alone(few), { me }], y - 2, S, G) + EDGE; return s;
 }
-function stacked(W, { big, few, shared, me }, dh) {
-  const s = scene(W, 'tight'), X = WALL, R = W - WALL, per = W >= 480 ? 2 : 1, cw = (R - X) / per, free = cw - TINY.pad * 2 - TINY.chair - TINY.lead, cells = [...big, ...(shared.length ? [{ common: true, who: [] }] : [])]; // free: 이끄는 사람 옆에 남는 너비
-  const cols = Math.max(1, Math.min(Math.ceil((most(big, (r) => r.who.length) - 1) / 2), Math.floor(free / (38 + TINY.gap)))), S = { ...TINY, dh, dw: Math.min(48, Math.floor(free / cols) - TINY.gap) }; let y = WALL; // 이름 세 글자가 들어가는 가장 좁은 책상은 38이다
-  for (let i = 0; i < cells.length; i += per) {
-    const l = cells.slice(i, i + per), wide = l.length < per && l[0].common ? R - X : cw, h = most(l, (r) => (r.common ? lowest(shared, wide, S) : tall(r, S, cw)));
-    l.forEach((r, j) => (r.common ? shelf(s, shared, X + j * cw, y, wide, h, S) : cell(s, r, X + j * cw, y, cw, h, S, false))); y += h;
-  }
-  y += 3; y += bench(s, [...alone(few), { me }], X + 8, y, R - X - 16, S, S.row) + 3;
-  s.h = y + WALL; return s;
+/** 한 줄에 몇 팀을 놓을지 고른다. 가장 낮은 것보다 조금만 높으면 책상이 넓은 쪽으로 */
+function crowd(W, data, S) {
+  const all = times(Math.max(1, Math.min(data.big.length + (data.shared.length ? 1 : 0), Math.floor((W - EDGE * 2 - S.gut) / (S.rug + S.gut)))), (i) => lay(W, data, S, i + 1)), low = Math.min(...all.map((s) => s.h));
+  return all.find((s) => s.h <= low * 1.15);
 }
 /** 책상과 이름표의 자리. big은 팀, few는 혼자 맡은 프로젝트, shared는 함께 쓰는 세션, room은 좁은 창에서 도면이 쓸 수 있는 높이 */
 export function arrange(W, data, room = 0) {
   const single = data.big.length === 1 && data.shared.length ? one(W, data) : null;
   if (single) return single;
-  if (W >= WIDE) return abreast(W, data);
-  for (let dh = 30; dh >= 20; dh--) { const s = stacked(W, data, dh); if (s.h <= room) return s; } // 한 창에 다 들어가는 가장 큰 책상
-  return stacked(W, data, 28);
+  if (W >= WIDE) return crowd(W, data, CROWD);
+  for (let dh = 30; dh >= 20; dh--) { const s = crowd(W, data, { ...TINY, dh }); if (s.h <= room) return s; } // 한 창에 다 들어가는 가장 큰 책상
+  return crowd(W, data, { ...TINY, dh: 28 });
 }
 
 /** 바깥벽과 창문, 바닥 */
@@ -141,7 +147,7 @@ const place = (el, d) => { Object.assign(el.style, { left: `${d.x}px`, top: `${d
 /** 좁은 책상에는 이름의 첫 낱말만. 같은 팀에 첫 낱말이 같은 사람이 있으면 그대로 둔다 */
 const short = (name, who) => { const [first] = name.split(' '); return who.filter((x) => x.name.split(' ')[0] === first).length > 1 ? name : first; };
 function desk(d, picked, kind) {
-  if (d.me) return place(h('button', { type: 'button', class: `desk ${d.face} ${d.me.asks ? 'ask' : 'rest'} two`, 'data-id': '', 'aria-label': `내 자리, 답할 것 ${d.me.asks}, 직접 할 일 ${d.me.todo}` }, h('b', {}, d.me.asks ? `답할 것 ${d.me.asks}` : '답할 것 없음'), h('span', {}, d.me.todo ? `직접 할 일 ${d.me.todo}` : '내 자리')), d);
+  if (d.me) return place(h('button', { type: 'button', class: `desk ${d.face} ${d.me.asks ? 'ask' : 'rest'} two`, 'data-id': '', 'aria-label': `내 자리, 답할 것 ${d.me.asks}, 직접 할 일 ${d.me.todo}` }, h('b', {}, d.me.asks ? `답할 것 ${d.me.asks}` : '답할 것 없음'), h('span', {}, d.me.todo ? `${d.w < 74 ? '' : '직접 '}할 일 ${d.me.todo}` : '내 자리')), d);
   const { p, room: r } = d, only = r.who.length < 2, state = p?.state ?? 'empty', id = only ? r.id : p.id, word = p ? WORD[state] : '세션 없음', busy = state !== 'rest' && state !== 'empty', wide = kind.includes('wide'), tight = kind.includes('tight'), going = p?.at ? time(p.at, state === 'work') : word;
   const sub = tight && !wide ? '' : d.own ? (!only && p.name !== r.name ? p.name : busy ? going : wide ? word : '') : busy ? going : '', who = only ? r.name : `${r.name} ${p.name}`;
   return place(h('button', { type: 'button', class: `desk ${d.face} ${state} ${sub ? 'two' : ''}`, 'data-id': id, 'aria-pressed': String(id === picked), title: `${who}: ${word}`, 'aria-label': `${who}, ${word}` }, h('b', {}, d.own ? r.name : tight && !r.shared && (sub || !wide) ? short(p.name, r.who) : p.name), sub && h('span', {}, sub)), d);
@@ -149,7 +155,7 @@ function desk(d, picked, kind) {
 function sign({ room: r, side, me, ...d }, picked) {
   if (me) return place(h('span', { class: 'sign' }, h('b', {}, '내 자리')), d);
   const count = (word, k, ...states) => { const n = r.who.filter((p) => states.includes(p.state)).length; return n > 0 && h('em', { class: k }, `${word} ${n}`); };
-  const now = side ? [] : [count('답할 것', 'ask', 'ask'), count('멈춤', 'stop', 'stop'), count('일하는 중', 'work', 'work', 'wait')].filter(Boolean), stage = r.shared && (side || !now.length || d.w > 170) && h('em', {}, r.stage); // 좁으면 지금 모습만 적는다
+  const now = side ? [] : [count('답할 것', 'ask', 'ask'), count('멈춤', 'stop', 'stop'), count('일하는 중', 'work', 'work', 'wait')].filter(Boolean), stage = r.shared && (side ? d.w > 60 : !now.length || d.w > 170) && h('em', {}, r.stage); // 좁으면 이름과 지금 모습만 적는다
   return place(h('button', { type: 'button', class: side ? 'sign side' : 'sign', 'data-id': r.id, 'aria-pressed': String(r.id === picked) }, h('b', {}, r.name), stage, now), d);
 }
 /** rooms는 { id, name, stage, shared, who } */

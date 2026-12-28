@@ -133,6 +133,12 @@ test('자리는 일하든 쉬든 그대로다: 만든 차례로 앉고, 예약 �
   assert.deepEqual(lay(chart([cron('r9', 'day'), at('c', 3, { turnAt: NOW - MIN, lastAt: NOW }), at('b', 2, { asked: true }), cron('r1', 'week'), at('a', 1, { lastAt: NOW - 9 * DAY })])), still); // 새로 돈 예약 작업도 같은 자리다
 });
 
+test('이름을 붙인 예약 작업도 맨 뒤에 앉는다', () => {
+  const run = meta({ id: 'local_run', title: '밤마다 하는 일', scheduled: true, task: 'night' }), one = meta({ id: 'local_one', title: '맡은 이', createdAt: 5 });
+  const chart = buildOffice({ details: new Map([[run, detail()], [one, detail()]]), more: { names: { local_run: { name: '밤 일' } } }, now: NOW });
+  assert.deepEqual(chart.teams[0].people.map((p) => p.name), ['맡은 이', '밤 일']);
+});
+
 test('더한 것이 있으면 그 차례대로 앉히고, 이끄는 사람을 맨 앞에, 빈자리도 자리에 둔다', () => {
   const who = (name, more = {}) => ({ app: '일기', name, role: `${name}을 맡아요`, ...more });
   const v = chart([meta({ id: 'etc', title: '일기 옮기기', folder: '/x/work/diary', createdAt: 0 }), meta({ id: 'dev' }), meta({ id: 'boss' }), meta({ id: 'plan' })], { names: { plan: who('기획'), boss: who('팀장', { lead: true }), none: who('분석', { empty: true }), dev: who('개발') } }, { apps: [{ name: '일기', folders: ['diary'] }] });

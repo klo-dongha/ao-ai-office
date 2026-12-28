@@ -163,7 +163,8 @@ header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 32px; }
 .branch > li { max-width: 100%; padding-top: var(--row); }
 .branch > li::before { content: ""; position: absolute; width: 3000px; height: var(--drop); margin: calc(0px - var(--drop)) 0 0 -2980px; border: solid var(--line); border-width: 1.5px 1.5px 0 0; }
 .trunk { position: absolute; left: 0; height: 3000px; margin-top: calc(-2999px - var(--drop)); border-left: 1.5px solid var(--line); }
-.team { width: fit-content; max-width: 100%; padding: 8px 10px 10px; border-radius: 8px; background: var(--area); }
+.branch > li:has(> .team) { width: 100%; } /* 여럿이 있는 팀은 한 줄을 다 써서 너비와 자리의 줄이 맞는다 */
+.team { padding: 8px 10px 10px; border-radius: 8px; background: var(--area); }
 .team h2 { margin-bottom: 6px; }
 .people { display: flex; flex-wrap: wrap; gap: var(--gap); }
 

@@ -88,7 +88,7 @@ const vacant = (id, x) => ({ id, team: x.app, name: x.name, title: '', role: x.r
 export function buildOffice({ details, more = {}, now, projects = [], ...rest }) {
   const names = more.names ?? {}, desks = Object.keys(names), apps = (rest.apps ?? []).map((a) => a.name), at = (list, x) => (list.includes(x) ? list.indexOf(x) : list.length);
   const seats = [
-    ...[...details].map(([m, d]) => ({ first: !!m.waiting, desk: at(desks, m.id), born: m.scheduled ? Infinity : m.createdAt ?? 0, who: personOf(m, d, { more: names[m.id], now, ...rest }) })),
+    ...[...details].map(([m, d]) => ({ first: !!m.waiting, desk: m.scheduled ? desks.length : at(desks, m.id), born: m.scheduled ? Infinity : m.createdAt ?? 0, who: personOf(m, d, { more: names[m.id], now, ...rest }) })),
     ...desks.filter((id) => names[id].empty).map((id) => ({ first: false, desk: at(desks, id), born: 0, who: vacant(id, names[id]) })),
   ].sort((a, b) => b.who.lead - a.who.lead || a.desk - b.desk || (a.born === b.born ? a.who.id.localeCompare(b.who.id) : a.born - b.born));
   const teams = new Map();
