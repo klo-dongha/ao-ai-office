@@ -276,3 +276,9 @@ test('답을 기다리는 표시와 그때를 읽는다', async (t) => {
   const by = Object.fromEntries((await h.reader().list()).sessions.map((s) => [s.id, [s.asked, s.askedAt]]));
   assert.deepEqual(by, { local_a: [true, 7000], local_b: [false, null] });
 });
+
+test('앱이 차례를 요약하며 적은 할 것을 읽는다. 마지막 말의 요약이 아니면 모르는 것이다', async (t) => {
+  const h = await home(t), sum = (needs_action, of) => ({ postTurnSummary: { status_detail: '했어요', needs_action }, postTurnSummaryFor: of, lastAssistantUuid: 'm2' });
+  await h.session('local_a', sum('로그인하기', 'm2')); await h.session('local_b', sum('', 'm2')); await h.session('local_c', sum('', 'm1')); await h.session('local_d');
+  assert.deepEqual(Object.fromEntries((await h.reader().list()).sessions.map((s) => [s.id, s.needs])), { local_a: '로그인하기', local_b: '', local_c: null, local_d: null });
+});

@@ -36,14 +36,14 @@ function stopped({ why, until }, now) {
 /** 적어 둔 할 일이 지금 차례의 것인가. 새 말로 시작한 차례에 남은 앞의 것은 아니고, 알림으로 저절로 이어진 차례에 남은 것은 맞다 */
 const current = (m, d) => !!d.plan && m.turnAt !== null && d.plan.at >= Math.min(m.turnAt, d.toldAt || m.turnAt);
 
-/** 앱은 그 세션에서 답할 때까지 물음 표시를 남겨 둔다. 물은 뒤에 물을 것 없이 마쳤다고 적었으면, 답이 다른 길로 와서 끝난 물음이다 */
-const settled = (m, d) => m.askedAt > 0 && !d.ask && d.recaps[0]?.at > m.askedAt && !asking(d.recaps[0].text);
+/** 앱은 그 세션에서 답할 때까지 물음 표시를 남겨 둔다. 물은 뒤에 물을 것 없이 마쳤다고 적었거나, 새로 시킨 말로 이어진 차례를 앱이 할 것 없다고 요약했으면, 답이 다른 길로 와서 끝난 물음이다 */
+const settled = (m, d) => m.askedAt > 0 && !d.ask && ((d.recaps[0]?.at > m.askedAt && !asking(d.recaps[0].text)) || (d.toldAt > m.askedAt && m.needs === ''));
 
 /** 위에서부터 보고 맞는 것 하나를 고른다. more는 설정의 extra가 이 세션에 더한 것 */
 export function stateOf(m, d, { app = true, more = {}, now }) {
   const busy = app && working(m, now), steps = busy && current(m, d) ? d.plan.steps : [];
   const step = (steps.find((s) => s.state === 'now') ?? steps.find((s) => s.state === 'next'))?.text, doing = [more.job, step].filter(Boolean).join(': ');
-  const q = more.ask?.q || d.ask?.q || asking(m.summary) || asking(d.recaps[0]?.text) || '답을 기다리고 있어요.';
+  const q = more.ask?.q || d.ask?.q || asking(m.summary) || asking(d.recaps[0]?.text) || m.needs || '답을 기다리고 있어요.';
   if (app && m.waiting === 'permission') return { state: 'ask', line: `허락해 주세요${doing ? `: ${doing}` : '.'}` }; // 올려 둔 물음이 있어도 이 창부터 눌러야 이어진다
   if (more.ask) return { state: 'ask', line: q };
   if (app && m.waiting) return { state: 'ask', line: q };
