@@ -4,13 +4,13 @@ Claude 데스크톱 앱에서 도는 여러 세션을 프로젝트마다 한눈�
 
 ![지어낸 세션과 문서로 찍은 화면](docs/screen.png)
 
-> **In English:** ao-ai office shows the Claude Code sessions in the Claude desktop app on your Mac, project by project, colored by state: working, waiting for you, stopped, or idle. It has four pages: projects (an office floor plan where every session has a desk, next to one list of everything that waits for your answer), an org chart of every session, what your sessions know about you, and the Markdown files your projects share. Pick an option to answer. Approvals are never taken by a click: it gathers them into one message for you to paste into a session. It runs locally, sends nothing out, never touches your sessions, and has no dependencies. The only files it writes are the documents you list in the config. The interface is in Korean.
+> **In English:** ao-ai office shows the Claude Code sessions in the Claude desktop app on your Mac, project by project, colored by state: working, waiting for you, stopped, or idle. It has four pages: projects (an office floor plan where every session has a desk, next to one list of everything that waits for your answer, one panel per question), an org chart of every session, what your sessions know about you, and the Markdown files your projects share. Pick an option to answer. Approvals are never taken by a click: it gathers them into one message for you to paste into a session. It runs locally, sends nothing out, never touches your sessions, and has no dependencies. The only files it writes are the documents you list in the config. The interface is in Korean.
 
 ## 메뉴 넷
 
 | 메뉴 | 보이는 것 |
 |---|---|
-| 프로젝트 | 맨 위는 사무실이에요. 같은 프로젝트의 세션이 책상을 맞대고 앉고, 함께 쓰는 세션은 따로, 혼자 맡은 프로젝트는 창가에 앉아요. 누가 일하는 곳은 바닥이 밝아요. 그 아래에는 모든 프로젝트가 단계마다 한 줄로 나와요. 옆에는 '답할 것'이 있어요. 프로젝트를 누르면 그 프로젝트의 것만 나와요 |
+| 프로젝트 | 맨 위는 사무실이에요. 같은 프로젝트의 세션이 책상을 맞대고 앉고, 함께 쓰는 세션은 따로, 혼자 맡은 프로젝트는 창가에 앉아요. 답할 것이 있는 방은 주황 테두리를 두르고, 일만 하는 방은 바닥이 푸르러요. 그 아래에는 모든 프로젝트가 단계마다 한 줄로 나와요. 옆에는 '답할 것'이 있어요. 프로젝트를 누르면 그 프로젝트의 것만 나와요 |
 | 조직도 | 앱은 부서, 세션은 직원이에요. 일하든 쉬든 자리는 바뀌지 않아요. 누르면 할 일과 최근에 한 일이 나와요 |
 | 나에 대해 | 세션이 나에 대해 아는 것과 그동안 내가 한 답이에요 |
 | 공통 문서 | 모든 프로젝트가 함께 읽고 고치는 문서예요. 여기서도 고칠 수 있어요 |
@@ -28,16 +28,17 @@ Claude 데스크톱 앱에서 도는 여러 세션을 프로젝트마다 한눈�
 
 ## 답할 것
 
-모든 프로젝트의 물음이 한 줄로 모여요. 답하는 법이 다른 것끼리 넷으로 나눠요.
+모든 프로젝트의 물음이 한자리에 모여요. 물음 하나가 한 칸이고, 칸마다 앱의 아이콘과 이름이 붙어요. 답하는 법은 칸 속의 단추가 말해요.
 
-| 묶음 | 답하는 법 |
+| 단추 | 답하는 법 |
 |---|---|
 | 고를 것 | 누르면 끝나요. 여럿이면 '모두 추천대로'를 한 번 눌러요. 글로 써도 돼요 |
-| 허락할 것 | 올리기나 지우기처럼 되돌리기 어려운 일이에요. 고른 것을 문장 하나로 모아 복사하고 맡은 세션을 열어 줘요. 거기에 붙여 넣고 보내야 허락이에요 |
-| 가서 볼 것 | 허락 창이나 로그인처럼 그 세션에서만 되는 것이에요 |
-| 직접 할 일 | 손으로 한 뒤 '했어요'를 눌러요 |
+| 허락하기 | 올리기나 지우기처럼 되돌리기 어려운 일이에요. 고른 것을 문장 하나로 모아 복사하고 맡은 세션을 열어 줘요. 거기에 붙여 넣고 보내야 허락이에요 |
+| 세션 열기 | 허락 창이나 로그인처럼 그 세션에서만 되는 것이에요 |
 
-그냥 켜면 문서(`questions`)에 적힌 물음만 여기서 답하고, 세션이 물은 것은 '가서 볼 것'에 나와요. 세션의 물음까지 여기서 답하고 허락을 모으려면 아래 '더하기'가 있어야 해요.
+답하면 제목 옆에 '보냈어요', '받았어요'가 나오고 거기서 바꿀 수 있어요. 답한 것과 손으로 할 '직접 할 일'은 맨 아래에 접혀 있어요. 5분이 지나도 아무도 받지 않은 답은 접지 않고 위에 보여요.
+
+그냥 켜면 문서(`questions`)에 적힌 물음만 여기서 답하고, 세션이 물은 것에는 '세션 열기'만 나와요. 세션의 물음까지 여기서 답하고 허락을 모으려면 아래 '더하기'가 있어야 해요.
 
 ## 켜기
 
@@ -61,7 +62,7 @@ http://localhost:4748 이 열려요. 다른 포트는 `--port 5000`처럼 적어
 {
   "root": "/Users/me/work",
   "apps": [
-    { "name": "날씨 앱", "folders": ["weather"], "words": ["날씨"] },
+    { "name": "날씨 앱", "folders": ["weather"], "words": ["날씨"], "icon": "icons/weather.png" },
     { "name": "블로그", "folders": ["blog"], "shared": true }
   ],
   "hide": ["(시험)"],
@@ -75,7 +76,7 @@ http://localhost:4748 이 열려요. 다른 포트는 `--port 5000`처럼 적어
 ```
 
 - `root`: 프로젝트 폴더를 모아 둔 곳. 그 바로 아래 폴더로 프로젝트를 나눠요.
-- `apps`: 프로젝트. 폴더(`folders`)로 정하고, 폴더로 모르면 제목에 든 말(`words`)로 정해요. 여러 프로젝트가 함께 쓰는 것이면 `shared`를 적어요. 사무실에서 따로 모여 앉아요.
+- `apps`: 프로젝트. 폴더(`folders`)로 정하고, 폴더로 모르면 제목에 든 말(`words`)로 정해요. 여러 프로젝트가 함께 쓰는 것이면 `shared`를 적어요. 사무실에서 따로 모여 앉아요. `icon`은 '답할 것'에 붙일 그림(png, jpg, webp, svg)이고, 적지 않으면 이름의 첫 글자가 나와요. 그림은 켤 때 읽어요.
 - `hide`: 제목에 이 말이 든 세션은 빼요.
 - `projects`, `done`, `about`, `questions`: 첫 화면의 표, 맨 아래에 나올 끝낸 일, 나에 대해 아는 것, 나에게 물을 것을 적은 문서. 끝낸 일은 `## 프로젝트` 아래에 `- 12-28 한 일`로 적고, 위의 다섯 줄만 나와요.
 - `docs`: '공통 문서'에 보일 문서. 폴더를 적으면 그 속의 마크다운이 모두 나와요. `title`로 이름을 바꿀 수 있어요.
@@ -123,7 +124,7 @@ export function look({ sessions, app, blind, now }) {
     },
     asks: [ // 물음. by는 물은 세션, session은 '세션 열기'로 갈 세션이에요
       { id: 'w/1', app: '날씨 앱', by: 'design', session: 'lead', at: asked, text: '위젯은 어떤 모양으로 할까요?\n- 두 번째 (추천) | 작아도 다 보여요\n- 첫 번째 | 그림이 커요\n까닭은 그 뒤에 적어요.' },
-      // say와 last를 적으면 '허락할 것'이, hands를 적으면 '가서 볼 것'이 돼요
+      // say와 last를 적으면 '허락하기'가, hands를 적으면 '세션 열기'가 나와요
       { id: 'w/2', app: '날씨 앱', by: 'dev', session: 'lead', at: asked, text: '소개 글을 올릴까요?\n- 올리기 (추천) | 바로 바뀌어요\n- 나중에 | 그대로예요', say: '고친 소개 글을 스토어에 올리기', last: '저장 누르기' },
     ],
     boss: { id: 'lead', name: '팀장' }, // 허락을 모아 듣는 세션
@@ -143,7 +144,7 @@ export async function saved({ file, what }) {}
 - 밖으로 보내는 것이 없어요. 세션은 읽기만 하고, 말을 걸거나 멈추지 않아요.
 - 쓰는 것은 설정에 적은 문서뿐이에요. '답할 것'에서 고른 답과 '공통 문서'에서 고친 글이에요. 그 사이에 다른 세션이 바꾼 문서는 덮어쓰지 않아요.
 - 허락은 누르는 것으로 받지 않아요. 이 맥의 다른 프로그램도 누른 것처럼 보낼 수 있어서예요. 허락할 문장을 복사해 줄 뿐이고, 세션에 직접 붙여 넣고 보내야 해요.
-- 읽는 곳은 설정에 적은 문서와 `~/Library/Application Support/Claude/claude-code-sessions`, `~/.claude/sessions`, `~/.claude/projects`예요. 로그인 정보는 읽지 않아요.
+- 읽는 곳은 설정에 적은 문서와 아이콘, `~/Library/Application Support/Claude/claude-code-sessions`, `~/.claude/sessions`, `~/.claude/projects`예요. 로그인 정보는 읽지 않아요.
 - 화면에는 세션의 제목, 물음, 할 일, 요약과 문서의 글이 그대로 나와요. 화면을 찍어 올릴 때는 조심하세요. 이 맥에 함께 로그인한 다른 사용자도 주소를 열 수 있어요.
 
 ## 알아 둘 것

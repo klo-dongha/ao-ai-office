@@ -1,5 +1,5 @@
 // 2초마다 지금 모습을 받아 바뀐 자리만 다시 그린다. 여기서는 보기만 한다. 답하는 것은 inbox.js, 문서를 고치는 것은 papers.js에 있다
-import { $, KEY, WORD, changed, fill, forget, h, tally, tick, time } from './dom.js';
+import { $, KEY, WORD, api, changed, fill, forget, h, tally, tick, time } from './dom.js';
 import { holds, inbox, left, listen, mind, typing } from './inbox.js';
 import { draw, leave } from './papers.js';
 import { drawPlan } from './plan.js';
@@ -8,6 +8,7 @@ const PAGES = { projects: '프로젝트', chart: '조직도', me: '나에 대해
 const plan = $('#plan'), board = $('#board'), chart = $('#chart'), done = $('#done'), side = $('#side'), about = $('#about'), notice = $('#notice');
 
 let view = null, picked = null, people = new Map(), projects = new Map(), got = '', missed = 0, busy = false, timer = 0;
+const icons = new Map(Object.entries(await api('api/icons').catch(() => ({})))); // 앱의 이름 → 아이콘. 처음에 한 번만 받는다
 const seats = new Map(), me = h('button', { type: 'button', class: 'me' });
 const route = () => { const [page, ...rest] = location.hash.slice(1).split('/'); let id = ''; try { id = decodeURIComponent(rest.join('/')); } catch { /* 깨진 주소 */ } return { page: Object.hasOwn(PAGES, page) ? page : 'projects', id }; };
 const bars = (list, said) => list.length > 0 && h('span', { class: 'bar', role: 'img', 'aria-label': said }, list.map((s) => h('i', { class: s })));
@@ -93,7 +94,7 @@ function drawSide(must = false) {
   const p = projects.get(picked), who = people.get(picked), list = p ? view.inbox.filter((x) => x.team === p.name) : who ? view.inbox.filter((x) => x.by === who.id) : view.inbox;
   if (typing() && !must) return;
   if (!changed('side', [mind(), list, view.boss, p ? [p, p.people.map((id) => people.get(id))] : who])) return;
-  const asks = inbox(list, view.boss, view.inbox);
+  const asks = inbox(list, view.boss, view.inbox, icons);
   fill(about, p ? whole(p, asks) : who ? one(who, asks) : asks);
 }
 

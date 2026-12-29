@@ -12,6 +12,7 @@ import { Clash, openPapers } from './papers.mjs';
 import { createReader } from './sessions.mjs';
 
 const PAGE = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/dom.js': ['dom.js', 'text/javascript'], '/papers.js': ['papers.js', 'text/javascript'], '/plan.js': ['plan.js', 'text/javascript'], '/inbox.js': ['inbox.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'] }; // 내주는 파일은 이것뿐이다
+const IMAGE = { '.png': 'png', '.jpg': 'jpeg', '.jpeg': 'jpeg', '.webp': 'webp', '.svg': 'svg+xml' }; // 아이콘으로 받는 그림
 const BIG = 1_000_000; // 받는 글의 끝
 const HEAD = {
   'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cross-origin-resource-policy': 'same-origin',
@@ -21,8 +22,9 @@ const HEAD = {
 /** 설정 파일. 자리는 모두 설정 파일에서부터 적는다. 무엇을 적는지는 README에 있다 */
 export async function openConfig(file) {
   const at = (p) => (p ? path.resolve(path.dirname(path.resolve(file)), p) : ''), c = JSON.parse(await fs.readFile(file, 'utf8')), extra = c.extra ? await import(pathToFileURL(at(c.extra))) : {};
+  const icon = async ({ name, icon: file }) => { const type = IMAGE[path.extname(file ?? '').toLowerCase()], body = type && await fs.readFile(at(file)).catch(() => null); return body && [name, `data:image/${type};base64,${body.toString('base64')}`]; }; // 읽지 못한 것은 이름의 첫 글자로 나온다
   return {
-    apps: c.apps ?? [], hide: c.hide ?? [], root: at(c.root), look: extra.look ?? null, answered: extra.answered ?? null,
+    apps: c.apps ?? [], hide: c.hide ?? [], root: at(c.root), look: extra.look ?? null, answered: extra.answered ?? null, icons: Object.fromEntries((await Promise.all((c.apps ?? []).map(icon))).filter(Boolean)),
     papers: openPapers({ root: at(c.root), projects: at(c.projects), done: at(c.done), about: at(c.about), questions: at(c.questions), docs: (c.docs ?? []).map((d) => ({ ...d, path: at(d.path) })), saved: extra.saved ?? null }),
   };
 }
@@ -36,7 +38,7 @@ async function bodyOf(req) {
   try { const v = JSON.parse(Buffer.concat(parts).toString('utf8')); return typeof v?.id === 'string' && typeof v.text === 'string' ? v : null; } catch { return null; }
 }
 
-export async function startServer({ port = 4748, reader = createReader(), apps = [], hide = [], root = '', look = null, answered = null, papers = openPapers(), keepMs = 1000 } = {}) {
+export async function startServer({ port = 4748, reader = createReader(), apps = [], hide = [], root = '', look = null, answered = null, icons = {}, papers = openPapers(), keepMs = 1000 } = {}) {
   let last = null, at = 0;
   async function see() {
     const now = Date.now(), list = await reader.list().catch(() => null), blind = !list || !!list.trouble, sessions = blind ? [] : list.sessions, app = list?.app ?? true, notice = [], details = new Map();
@@ -56,7 +58,7 @@ export async function startServer({ port = 4748, reader = createReader(), apps =
     if (x.q !== q || !x.here || !say || (x.kind === 'allow' && !x.options.slice(1).some((o) => bare(o.label) === say))) throw new Clash();
     await answered({ id, q: x.q, app: x.team, kind: x.kind, text: say }); return true;
   }
-  const GET = { '/api/me': () => papers.me(), '/api/docs': () => papers.list(), '/api/doc': (id) => papers.doc(id) };
+  const GET = { '/api/icons': () => icons, '/api/me': () => papers.me(), '/api/docs': () => papers.list(), '/api/doc': (id) => papers.doc(id) };
   const POST = { '/api/answer': (v) => answer(v).finally(() => { last = null; }), '/api/doc': (v) => papers.write(v.id, v.text, v.at) };
 
   const server = http.createServer(async (req, res) => {

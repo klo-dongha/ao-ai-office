@@ -44,10 +44,11 @@ test('어느 너비, 몇 팀이어도 책상이 겹치거나 벽 밖으로 나�
   assert.deepEqual(bad.slice(0, 12), []);
 });
 
-test('이끄는 사람은 머리에 앉고, 누가 일하는 곳만 바닥이 밝다', () => {
+test('이끄는 사람은 머리에 앉는다. 바닥의 색은 답할 것이 먼저고, 없으면 누가 일하는지다', () => {
   const data = office([6, 7], [1], [2]); for (const p of data.big[1].who) p.state = 'rest';
   const s = arrange(1200, data), [lead, ...others] = s.desks.filter((d) => d.room === data.big[0]);
-  assert.equal(lead.p.lead, true); assert.ok(others.every((d) => d.x > lead.x + lead.w)); assert.deepEqual(s.rugs.map((r) => r.on), [true, false, true]);
+  assert.equal(lead.p.lead, true); assert.ok(others.every((d) => d.x > lead.x + lead.w)); assert.deepEqual(s.rugs.map((r) => r.on), ['lit', '', 'lit']);
+  data.big[0].asks = data.shared[0].asks = 1; assert.deepEqual(arrange(1200, data).rugs.map((r) => r.on), ['ask', '', 'ask']);
   assert.ok(arrange(1200, office([7, 6], [1], [2], { flat: true })).desks.every((d) => d.face !== 'left'), '이끄는 사람이 없으면 아무도 머리에 앉지 않는다');
 });
 

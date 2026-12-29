@@ -76,6 +76,14 @@ test('설정 파일로 부서를 정하고, 빼고, 더한다. 더하는 쪽이 
   assert.deepEqual([v.notice, v.people.map((p) => p.id)], [['설정의 extra를 읽지 못해요.'], ['b', 'local_a']]);
 });
 
+test('설정에 적은 아이콘을 앱의 이름으로 준다. 없는 파일과 그림이 아닌 것은 건너뛴다', async (t) => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ao-ai-office-')), app = (name, icon) => ({ name, folders: [name], icon }); t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  await fs.writeFile(path.join(dir, 'a.PNG'), 'png'); await fs.writeFile(path.join(dir, 'b.svg'), '<svg/>'); await fs.writeFile(path.join(dir, 'c.txt'), '비밀'); await fs.writeFile(path.join(dir, 'config.json'), JSON.stringify({ apps: [app('일기', 'a.PNG'), app('지도', 'b.svg'), app('글', 'c.txt'), app('빈 것', 'd.png'), app('안 적음')] }));
+  const { ask } = await open(t, await openConfig(path.join(dir, 'config.json'))), url = (type, text) => `data:image/${type};base64,${Buffer.from(text).toString('base64')}`;
+  assert.deepEqual(JSON.parse((await ask('/api/icons')).body), { 일기: url('png', 'png'), 지도: url('svg+xml', '<svg/>') });
+  assert.deepEqual(JSON.parse((await (await open(t)).ask('/api/icons')).body), {}, '설정이 없으면 비어 있다');
+});
+
 /** 문서가 든 폴더 하나와 그것을 읽는 화면 */
 async function withPapers(t) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ao-ai-office-')); t.after(() => fs.rm(dir, { recursive: true, force: true }));

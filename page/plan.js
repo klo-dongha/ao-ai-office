@@ -9,7 +9,7 @@ const TINY = { row: 30, gap: 2, aisle: 2, chair: 7, sign: 17, lead: 43, pad: 6, 
 const sum = (list, f) => list.reduce((a, x) => a + f(x), 0), most = (list, f) => Math.max(0, ...list.map(f)), times = (n, f) => Array.from({ length: n }, (_, i) => f(i));
 const lit = (r) => r.who.some((p) => p.state === 'work' || p.state === 'wait'), led = (who) => (who[0]?.lead ? 1 : 0);
 const put = (s, block, x, y, room) => { for (const d of block.desks) s.desks.push({ ...d, x: d.x + x, y: d.y + y, room }); };
-const rug = (s, r, x, y, w, h) => s.rugs.push({ x, y, w, h, on: lit(r) });
+const rug = (s, r, x, y, w, h) => s.rugs.push({ x, y, w, h, on: r.asks ? 'ask' : lit(r) ? 'lit' : '' });
 
 /** 맞붙은 책상: 이끄는 사람이 머리에 앉고 나머지는 두 줄로 마주 본다. slots는 한 줄에 놓는 책상의 자리다 */
 function island(who, S, slots) {
@@ -138,7 +138,7 @@ function floor(s) {
   const NS = 'http://www.w3.org/2000/svg', el = document.createElementNS(NS, 'svg'), add = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); el.append(e); };
   const rect = (r, cls, more) => add('rect', { x: r.x, y: r.y, width: r.w, height: r.h, class: cls, ...more }), all = { x: WALL, y: WALL, w: s.w - WALL * 2, h: s.h - WALL * 2 }, n = Math.max(2, Math.round(all.w / 170));
   for (const [k, v] of Object.entries({ width: s.w, height: s.h, 'aria-hidden': 'true' })) el.setAttribute(k, v);
-  rect(all, 'hall'); for (const r of s.rugs) rect(r, r.on ? 'rug lit' : 'rug', { rx: 3 }); rect(all, 'wall');
+  rect(all, 'hall'); for (const r of s.rugs) rect(r, `rug ${r.on}`, { rx: 3 }); rect(all, 'wall');
   for (const y of [WALL, s.h - WALL]) for (let i = 0; i < n; i++) { const x = Math.round(all.x + (all.w * (i + 0.5)) / n - 48); rect({ x, y: y - 3, w: 96, h: 6 }, 'glass'); add('path', { d: `M${x} ${y}h96`, class: 'sash' }); }
   for (const l of s.lines) add('path', { d: `M${l.x} ${l.y}${l.h ? `v${l.h}` : `h${l.w}`}`, class: 'screen' });
   return el;
